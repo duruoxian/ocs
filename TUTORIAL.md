@@ -2,6 +2,8 @@
 
 English | [简体中文](TUTORIAL.zh-CN.md)
 
+> Native Rust rewrite. Install the prebuilt binary using the steps in [README](README.md).
+
 > **Open Coding Sessions** — a session picker for opencode / claude code / codex.
 > Open it by typing `ocs` in your terminal. Press `esc` anywhere to quit.
 
@@ -34,12 +36,10 @@ English | [简体中文](TUTORIAL.zh-CN.md)
 
 | Key | Effect |
 |---|---|
-| **Right-click once** (or `F8`) | Hand the mouse to the terminal: **drag = select**, **right-click = copy menu** (no Shift needed) |
-| `F8` again | Back to click mode (arrow cursor, clickable list) |
+| **Right-click once** (or `F8`, Linux/macOS) | Hand the mouse to the terminal for text selection |
+| `F8` again (Linux/macOS) | Back to click mode |
 
-> The mouse can only belong to one "owner" at a time. Normally it belongs to the program
-> (so the list is clickable); one right-click hands it to the terminal for normal
-> text selection. **Windows doesn't need this** — just drag and right-click → Copy.
+> Windows Terminal supports normal drag-to-select and right-click copy without mouse-mode switching.
 
 ## 4. Housekeeping
 
@@ -71,4 +71,4 @@ ocs -h                 # full help
   session that ever discussed installing, even if the title is English.
 - **Across all three tools**: `ocs -l` mixes all installed tools in one listing — handy for scripts.
 - **Resizing**: column widths follow your terminal window.
-- **Install**: Linux/macOS `./install.sh` (macOS needs `brew install fzf`); Windows `./install.ps1`.
+- **Install**: use the latest-release installer commands in [README](README.md) for Linux/macOS or Windows.

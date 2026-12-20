@@ -1,6 +1,7 @@
-# 内部文档（不随仓库发布）
-交接报告.md
+# Rust build output
+/target/
 
-# Python 缓存
+# Internal notes and Python cache from previous versions
+交接报告.md
 __pycache__/
 *.pyc

@@ -1,7 +1,7 @@
 # ocs 🗂️
 
-> **Open Coding Sessions** — history sessions for opencode / claude code / codex, as easy to find as ZCode 🦜
-> Browse, search, and jump back in — a single-file Python terminal TUI, zero third-party dependencies.
+> **Open Coding Sessions** — browse, search, and resume opencode / Claude Code / Codex sessions.
+> Rewritten in Rust for fast startup and easy native-binary distribution.
 
 English | [简体中文](README.zh-CN.md)
 
@@ -9,116 +9,86 @@ English | [简体中文](README.zh-CN.md)
 
 ## Why 👀
 
-The three coding CLIs — **opencode**, **claude code**, **codex** — each make their past
-sessions painfully hard to find: official commands only show the current directory, or just
-an ID and a title. Getting back to something you discussed days ago means digging through memory.
+The three coding CLIs — **opencode**, **Claude Code**, and **Codex** — each make their past
+sessions hard to find. ocs brings them together in one searchable terminal interface:
 
-ocs gives all of them the ZCode experience:
-
-- 🗂️ **Single-tool view**: the facade shows only the current tool's logo and its sessions
-  (grouped by directory, newest first within each group)
-- 🔀 **Clickable tool rows**: three rows at the top of the list — click or press Enter to
-  switch between the three tools; your last choice is remembered. Uninstalled tools are
-  still switchable (they just say "no sessions yet")
-- 🔍 **Fuzzy search**: not just titles — the **full conversation content** is searchable
-  (find an English-titled session with a Chinese keyword)
-- 👁️ **Live preview**: session details plus every question you asked, on the right, as you move
-- 💬 **Conversation view**: shows only your questions; click one to expand its AI answer, click again to collapse
-- ⏎ **Jump back in**: Enter resumes the session (in its original directory); when the CLI
-  exits you're back in the list to pick the next one
-- 🧹 Housekeeping: rename (opencode), bulk delete, fork & resume, `ctrl-y` to copy a session ID
+- 🗂️ Sessions grouped by project or directory, newest first
+- 🔀 Switch between tools from the list; your last choice is remembered
+- 🔍 Search session titles and conversation text
+- 👁️ Session details and conversation preview
+- 💬 Conversation view with expandable answers
+- ⏎ Resume in the session's original working directory
+- 🧹 Rename OpenCode sessions, fork and resume, bulk-delete, or copy a session ID
 
 ![Conversation view](docs/screenshot-2.png)
 
-## Dependencies 🧩
+## Requirements 🧩
 
-| What | Notes |
-|---|---|
-| Python 3.8+ | Standard library only, no pip dependencies |
-| [fzf](https://github.com/junegunn/fzf) ≥ 0.68 | The UI (`--wrap=word` needs ≥ 0.68; also uses `--info-command`, `execute`/`reload`, `--track`) |
-| opencode / claude code / codex | The data sources — **you only get what you have installed** (`~/.local/share/opencode/`, `~/.claude/`, `~/.codex/`) |
-| Terminal | Any modern terminal on Linux (best mouse/copy experience on **Konsole**); macOS Terminal.app / iTerm2; Windows Terminal |
+- **fzf ≥ 0.68** for the interactive picker
+- Session data from at least one of opencode, Claude Code, or Codex
+- Linux, macOS, or Windows terminal
+
+The standalone ocs binary includes its Rust dependencies and SQLite; Python and Rust are not
+required to install or run a release build.
 
 ## Install 📦
 
 ### Linux / macOS
 
-```bash
-git clone https://github.com/duruoxian/ocs.git
-cd ocs
-./install.sh          # installs to ~/.local/bin/ocs and wires up your shell PATH
+```sh
+curl -fsSL https://raw.githubusercontent.com/duruoxian/ocs/main/install.sh | sh
 ```
 
-On macOS the only extra step is `brew install fzf` (the clipboard uses the built-in
-`pbcopy`; the OSC background-color probe works natively).
+Supported release binaries: Linux x86_64, macOS x86_64, and macOS Apple Silicon.
 
 ### Windows (PowerShell) 🪟
 
-Windows runs the same `ocs` Python script through a thin `ocs.ps1` launcher:
-
 ```powershell
-winget install Python.Python.3.12     # if you don't have Python yet
 winget install junegunn.fzf
-cd ocs
-./install.ps1
+irm https://raw.githubusercontent.com/duruoxian/ocs/main/install.ps1 | iex
 ```
 
-Windows differences: select text by **dragging and right-click → Copy** directly (no F8
-hand-off needed); `ctrl-y` goes through `clip`; clicking a tool row switches the list
-immediately while the logo updates after a restart.
+The installer adds `%USERPROFILE%\.local\bin` to the user PATH if needed. Reopen the terminal
+when it reports a PATH change.
+
+### Build from source
+
+```sh
+cargo build --release
+```
+
+The `ocs` shell script in the checkout is a development launcher (`cargo run`); `ocs.ps1` is the
+PowerShell equivalent. Use the installers above for a prebuilt release binary.
 
 ## Usage ⌨️
 
-```bash
-ocs        # open the session list (this is the everyday command)
-ocs -h     # full help / tutorial
+```sh
+ocs                 # open the session picker
+ocs -h              # full command help
+ocs -p /path/to/dir # limit sessions to this directory and its descendants
+ocs --last [N]      # resume the Nth most recent session
+ocs --show ID       # inspect a session (oc:/cc:/cx: prefixes are supported)
+ocs --delete ID...  # delete sessions, after confirmation
+ocs -l              # plain-text list for pipes and scripts
 ```
 
-Keys:
+In the picker, type to search, use the arrow keys to browse, `Enter` to resume, `→` / `←` for
+conversation view, `ctrl-r` to rename an OpenCode session, `ctrl-d` to delete, `ctrl-e` to fork
+an OpenCode session, and `ctrl-y` to copy its ID. Press `esc` to quit.
 
-| Key | Effect |
-|---|---|
-| Type | Filter (searches titles **and** conversation content) |
-| `↑` `↓` | Move; live preview on the right |
-| Click/Enter a tool row | Switch opencode / claude code / codex (last choice remembered) |
-| `Enter` / double-click | Resume the selected session; back to the list when it exits |
-| `→` / `←` | Open / leave the conversation view (click a question row to expand/collapse its answer) |
-| `ctrl-r` | Rename session (opencode) |
-| `ctrl-d` | Delete (on a group header = the whole group; `tab` multi-select = bulk delete) |
-| `ctrl-e` | Fork & resume a copy (opencode) |
-| `ctrl-y` | Copy the session ID to the clipboard |
-| `Right-click` / `F8` | Hand the mouse to the terminal (drag to select, right-click to copy); `F8` to switch back |
-| `esc` | Quit |
+## Data and privacy 🔒
 
-Command line:
+ocs reads OpenCode's SQLite database in read-only mode and parses Claude Code and Codex JSONL
+session files. Conversation text is cached locally as JSON in the operating system's temporary
+folder to speed up repeated searches. It is not sent to a network service. Deletions require
+confirmation; Claude Code and Codex files are only removed from their respective session
+folders.
 
-```bash
-ocs -p /path/dir     # only sessions under this directory (subdirectories included)
-ocs --last [N]       # resume the Nth most recent session without opening the list
-ocs --show ID        # inspect a session in the terminal (oc:/cc:/cx: prefixes; id prefixes work)
-ocs --delete ID...   # delete sessions (confirmation first)
-ocs -l               # plain-text list (for pipes/scripts)
-```
+## Releases
 
-## Under the hood 🔧
-
-- **Data**: opencode is read straight from its SQLite database (WAL, read-only — running
-  opencode is never disturbed); claude code / codex sessions are parsed from their JSONL
-  files (mtime+size cache, broken lines/files skipped); rename/delete for opencode goes
-  through its official CLI, the other two delete their session files (with a realpath guard
-  confined to each tool's own directory)
-- **UI**: a single fzf instance with `execute`/`reload` — everything happens inside the
-  interface; `--track` keeps the cursor stable across refreshes; the logo facade lives in
-  the fzf header, so switching tools simply restarts fzf
-- **Logos**: opencode's official pixel wordmark (background adapts to your terminal via an
-  OSC 11 probe) plus the official Claude / OpenAI brand marks (baked from Wikimedia SVGs) —
-  all three normalized to 8 rows
-- **Colors**: amber group headers, truecolor grays — and deliberately no cyan (some terminal
-  themes render it as a blinding green)
-- **Testing**: interactions and mouse flows are regression-tested with real events in an
-  isolated Xvfb environment
-
-More day-to-day details in the [tutorial](TUTORIAL.md) (中文版见 [使用教程](TUTORIAL.zh-CN.md))。
+GitHub Releases provide standalone binaries for Linux x86_64, macOS x86_64 / Apple Silicon, and
+Windows x86_64. Linux ARM users can build from source using the instructions above. The release
+workflow builds platform assets from the tagged source.
 
 ## License
 
