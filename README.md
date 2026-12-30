@@ -4,11 +4,22 @@
 
 Search local **OpenCode, Claude Code, Codex and Antigravity** sessions in one terminal. Press `/` to find a phrase across tools, jump to the matching turn, then resume in the original project.
 
-![Grouped project sessions and a turn preview, using sample data](docs/screenshot-1.png)
+![Collapsible project tree and conversation timeline with a SQL snippet, using sample sessions](docs/screenshot-1.png)
+
+## Explore the new interface
+
+- **Browse projects.** Click a project to expand or collapse it. Press `F6` to change the sort order. Each row shows pins, recent activity and the model when available.
+- **Find a specific answer.** Press `/` to search message text. In the example above, `dir:atlas tiebreaker` jumps to the answer about sorting events with identical timestamps. The search box shows the match count. Click `×` to clear it.
+- **Copy just the code.** Press `→` to browse questions. Drag the divider to widen the Markdown preview. Click **Copy** beside a message for the original text or beside a highlighted code block for the snippet alone.
+- **Continue working.** Double-click to resume or right-click to fork, rename, hand off to another tool or export Markdown. The menu adapts to the tool and the bottom buttons change with the current view.
+
+![A single question with model details, usage and a Copy button for the SQL block, using sample sessions](docs/screenshot-2.png)
 
 ## Quick start
 
 ```sh
+git clone --branch feat/rust-rewrite --single-branch https://github.com/duruoxian/ocs.git ocs-preview
+cd ocs-preview
 cargo build --release --locked
 ./target/release/ocs doctor
 ./target/release/ocs
@@ -16,19 +27,7 @@ cargo build --release --locked
 
 On Windows, use `.\target\release\ocs.exe`. Both `./ocs` and `.\ocs.ps1` run the development build through Cargo. The compiled browser includes its terminal UI and SQLite. It requires no fzf or Python. Resuming a session requires the corresponding tool.
 
-Download a published binary from [GitHub Releases](https://github.com/duruoxian/ocs/releases) or use the installers below for the latest release. Build from this branch for changes that have yet to ship.
-
-```sh
-# Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/duruoxian/ocs/main/install.sh | sh
-```
-
-```powershell
-# Windows x64
-irm https://raw.githubusercontent.com/duruoxian/ocs/main/install.ps1 | iex
-```
-
-The release workflow targets x86_64 and ARM64 on Linux and macOS, plus Windows x86_64. If the installer adds `~/.local/bin` to PATH, reopen your terminal.
+This branch contains the Rust preview. Build from source using the commands above. The installers on `main` install the Python version. Build targets include Windows x86_64 and both x86_64 and ARM64 on Linux and macOS.
 
 ## Find a session
 
@@ -47,8 +46,6 @@ ocs completions bash
 ```
 
 Use `Tab` or `1–5` to switch tools, `↑↓` to move, `→` for turns and `←` to return. Press `Enter` to resume, `Ctrl+E` to fork, `n` to start a session, `h` to hand off and `s` for usage. Use `F5` to refresh, `?` for help and `q` to quit. The [guide](TUTORIAL.md) covers filters, presets, shortcuts and output formats.
-
-![Browsing questions and a code example in the selected reply](docs/screenshot-2.png)
 
 ## What ocs reads and writes
 

@@ -4,11 +4,22 @@
 
 在一个终端里浏览 **OpenCode、Claude Code、Codex 和 Antigravity** 的本地历史。记得当时聊过什么，却忘了用的哪家工具？按 `/` 搜正文，命中后直接跳到对应轮次。
 
-![使用示例数据的四工具会话列表和预览](docs/screenshot-1.png)
+![项目树按目录分组，右侧时间线显示提问、回答和 SQL 代码块。截图使用模拟会话](docs/screenshot-1.png)
+
+## 认识新版界面
+
+- **找项目**　点击项目行展开或收起，按 `F6` 切换时间顺序。会话旁显示置顶标记、模型和最近活动时间。
+- **找原话**　按 `/` 搜索对话正文。以图中的会话为例，搜索 `dir:atlas tiebreaker` 会跳到关于时间戳相同时如何排序的回答。点 `×` 清空搜索。
+- **读代码**　按 `→` 逐条浏览提问，拖动分隔线调宽预览。Markdown 和代码高亮让回答更易读。点消息旁的「复制」获取原文，点代码块旁的「复制」只取代码。
+- **继续工作**　双击会话续接，或用右键菜单分叉、重命名、跨工具接力和导出 Markdown。可用操作随工具变化，底部按钮随当前模式变化。
+
+![按提问查看回答、模型和用量，单独复制 SQL 代码块。截图使用模拟会话](docs/screenshot-2.png)
 
 ## 快速开始
 
 ```sh
+git clone --branch feat/rust-rewrite --single-branch https://github.com/duruoxian/ocs.git ocs-preview
+cd ocs-preview
 cargo build --release --locked
 ./target/release/ocs doctor
 ./target/release/ocs
@@ -16,19 +27,7 @@ cargo build --release --locked
 
 Windows 使用 `.\target\release\ocs.exe`。仓库里的 `./ocs` 和 `.\ocs.ps1` 都通过 `cargo run` 启动开发版。浏览和搜索只需一个可执行文件，不依赖 fzf、Python 或外部 SQLite。续接需要相应工具。
 
-已有发布版可从 [GitHub Releases](https://github.com/duruoxian/ocs/releases) 下载，或用安装脚本安装最新发布版。若要体验尚未发布的改动，请从当前分支构建。
-
-```sh
-# Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/duruoxian/ocs/main/install.sh | sh
-```
-
-```powershell
-# Windows x64
-irm https://raw.githubusercontent.com/duruoxian/ocs/main/install.ps1 | iex
-```
-
-发布工作流覆盖 Linux 和 macOS 的 x86_64、ARM64，以及 Windows x86_64。安装到 `~/.local/bin` 后，PATH 改动需要新开终端才会生效。
+本分支是 Rust 预览版。请使用上面的构建命令体验新版界面。默认分支 `main` 的安装脚本安装的是 Python 版。支持的构建目标为 Windows x86_64，以及 Linux 和 macOS 的 x86_64、ARM64。
 
 ## 从搜索到继续工作
 
@@ -47,8 +46,6 @@ ocs completions powershell
 ```
 
 用 `Tab` 或 `1–5` 切换工具，`↑↓` 选择，`→` 进入对话，`←` 返回。`Enter` 续接，`Ctrl+E` 分叉，`n` 新建，`h` 接力，`s` 查看统计，`?` 显示快捷键，`q` 退出。按 `F5` 刷新。配置、筛选、快捷键及导出格式见[使用教程](TUTORIAL.zh-CN.md)。
-
-![定位到具体问题，查看回答和代码](docs/screenshot-2.png)
 
 ## 数据与操作范围
 
