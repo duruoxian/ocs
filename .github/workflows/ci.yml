@@ -36,6 +36,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test
         run: cargo test --locked
+      - name: Check terminal clicks on Linux and macOS
+        if: runner.os != 'Windows'
+        run: python3 tests/terminal_mouse.py target/debug/ocs
       - name: Install Rust target
         run: rustup target add ${{ matrix.target }}
       - name: Build release binary

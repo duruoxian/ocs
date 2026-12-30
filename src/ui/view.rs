@@ -1,7 +1,7 @@
 use super::{
     app::{App, Areas, TABS},
     list_pane, modal, preview_pane,
-    theme::{clean, clip, logos, tr, Theme},
+    theme::{clean, clip, logo, tr, Theme},
 };
 use crate::{
     browser::Browser,
@@ -183,8 +183,23 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, view: &View) {
         && area.width >= if view.tab.is_none() { 99 } else { 42 }
         && !app.fullscreen
     {
-        let logo = Rect::new(0, 0, area.width, 8);
-        frame.render_widget(Paragraph::new(logos(view.tab, area.width, t)), logo);
+        let marks: Vec<_> = Tool::ALL
+            .into_iter()
+            .filter(|tool| view.tab.is_none_or(|tab| tab == *tool))
+            .map(|tool| {
+                let lines = logo(tool, t);
+                let width = lines.iter().map(Line::width).max().unwrap_or(0) as u16;
+                (tool, lines, width)
+            })
+            .collect();
+        let width = marks.iter().map(|m| m.2).sum::<u16>() + 4 * (marks.len() as u16 - 1);
+        let mut x = area.x + area.width.saturating_sub(width) / 2;
+        for (tool, lines, w) in marks {
+            let rect = Rect::new(x, area.y, w, 8);
+            frame.render_widget(Paragraph::new(lines), rect);
+            app.areas.logos.push((rect, tool));
+            x += w + 4;
+        }
         9
     } else {
         0

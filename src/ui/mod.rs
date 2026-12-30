@@ -16,10 +16,7 @@ use anyhow::{ensure, Result};
 use app::App;
 use crossterm::{
     cursor::Show,
-    event::{
-        self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
-        Event, KeyCode, MouseEventKind,
-    },
+    event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, MouseEventKind},
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
@@ -29,6 +26,29 @@ use std::{
     time::Instant,
 };
 use view::View;
+
+#[cfg(windows)]
+fn capture_mouse(enabled: bool) -> io::Result<()> {
+    if enabled {
+        execute!(io::stdout(), event::EnableMouseCapture)
+    } else {
+        execute!(io::stdout(), event::DisableMouseCapture)
+    }
+}
+
+#[cfg(unix)]
+fn capture_mouse(enabled: bool) -> io::Result<()> {
+    use std::io::Write;
+    // Normal tracking reports buttons and wheels, including on terminals without
+    // SGR coordinates. Avoid all-motion tracking and the competing urxvt encoding.
+    let mut out = io::stdout().lock();
+    out.write_all(if enabled {
+        b"\x1b[?1000h\x1b[?1006h"
+    } else {
+        b"\x1b[?1006l\x1b[?1000l"
+    })?;
+    out.flush()
+}
 
 /// Restore the console on normal exit, partial initialization, I/O errors and unwinding.
 /// Windows mouse capture saves the raw console flags, so release it before disabling raw mode.
@@ -57,11 +77,7 @@ impl Screen {
 
     fn capture(&mut self, enabled: bool) -> io::Result<()> {
         if self.mouse != enabled {
-            if enabled {
-                execute!(io::stdout(), EnableMouseCapture)?;
-            } else {
-                execute!(io::stdout(), DisableMouseCapture)?;
-            }
+            capture_mouse(enabled)?;
             self.mouse = enabled;
         }
         Ok(())

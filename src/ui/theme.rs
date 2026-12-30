@@ -7,6 +7,8 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 #[derive(Clone, Copy)]
 pub(super) struct Theme {
+    color: bool,
+    light: bool,
     pub muted: Style,
     pub blue: Style,
     pub amber: Style,
@@ -50,6 +52,8 @@ impl Theme {
             plain.add_modifier(Modifier::REVERSED)
         };
         Self {
+            color,
+            light,
             muted,
             blue,
             amber,
@@ -74,6 +78,14 @@ impl Theme {
             Tool::Cx => 2,
             Tool::Ag => 3,
         }]
+    }
+
+    // Brand artwork uses its own palette, independent of selection and badge contrast.
+    fn ink(self, rgb: u32) -> Style {
+        if !self.color {
+            return Style::default();
+        }
+        Style::default().fg(Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8))
     }
 }
 
@@ -129,29 +141,57 @@ const AG: &str = "\
 .###........###.
 ..#..........#..";
 
-fn mark(grid: &str, style: Style) -> Vec<Line<'static>> {
+fn mark(grid: &str, tool: Tool, t: Theme) -> Vec<Line<'static>> {
     let pixels = grid.lines().collect::<Vec<_>>();
     pixels
         .as_chunks::<2>()
         .0
         .iter()
-        .map(|rows| {
-            let line = rows[0]
+        .enumerate()
+        .map(|(y, rows)| {
+            let spans = rows[0]
                 .bytes()
                 .zip(rows[1].bytes())
-                .map(|p| match p {
-                    (b'#', b'#') => '█',
-                    (b'#', _) => '▀',
-                    (_, b'#') => '▄',
-                    _ => ' ',
+                .enumerate()
+                .map(|(x, p)| {
+                    let glyph = match p {
+                        (b'#', b'#') => "█",
+                        (b'#', _) => "▀",
+                        (_, b'#') => "▄",
+                        _ => " ",
+                    };
+                    let rgb = match tool {
+                        Tool::Cc => 0xd97757,
+                        Tool::Cx => {
+                            if t.light {
+                                0x000000
+                            } else {
+                                0xffffff
+                            }
+                        }
+                        Tool::Ag => match (x, y) {
+                            (0..=5, 1..=3) => 0x00b95c,
+                            (0..=7, 0) | (6..=7, 1) => 0xffe432,
+                            (8..=9, 0) => 0xfbbc04,
+                            (10.., 1..=3) => 0xfc413d,
+                            _ => 0x3186ff,
+                        },
+                        Tool::Oc => unreachable!("OpenCode uses its own wordmark"),
+                    };
+                    Span::styled(glyph, t.ink(rgb))
                 })
-                .collect::<String>();
-            Line::styled(line, style)
+                .collect::<Vec<_>>();
+            Line::from(spans)
         })
         .collect()
 }
 
 fn opencode(t: Theme) -> Vec<Line<'static>> {
+    let (open, code) = if t.light {
+        (0xd2d2d2, 0x1f1f1f)
+    } else {
+        (0x4b4b4b, 0xeeeeee)
+    };
     let mut lines = vec![Line::default(); 8];
     for (i, (left, right)) in [
         ("                   ", "             ▄     "),
@@ -163,42 +203,20 @@ fn opencode(t: Theme) -> Vec<Line<'static>> {
     .enumerate()
     {
         lines[i + 2] = Line::from(vec![
-            Span::styled(left, t.muted),
+            Span::styled(left, t.ink(open)),
             Span::raw(" "),
-            Span::styled(right, t.brand(Tool::Cx).add_modifier(Modifier::BOLD)),
+            Span::styled(right, t.ink(code)),
         ]);
     }
     lines
 }
 
-pub(super) fn logos(tab: Option<Tool>, width: u16, t: Theme) -> Vec<Line<'static>> {
-    let mut marks = vec![];
-    if matches!(tab, None | Some(Tool::Oc)) && (tab.is_some() || width >= 99) {
-        marks.push(opencode(t));
-    }
-    for (tool, grid) in [
-        (Tool::Cc, include_str!("../../logo-assets/claude-mark.txt")),
-        (Tool::Cx, include_str!("../../logo-assets/openai-mark.txt")),
-        (Tool::Ag, AG),
-    ] {
-        if tab.is_none() || tab == Some(tool) {
-            marks.push(mark(grid, t.brand(tool)));
-        }
-    }
-    (0..8)
-        .map(|row| {
-            let mut parts = vec![];
-            for (i, rows) in marks.iter().enumerate() {
-                if i > 0 {
-                    parts.push(Span::raw("    "));
-                }
-                if rows[row].width() == 0 {
-                    parts.push(Span::raw(" ".repeat(39)));
-                } else {
-                    parts.extend(rows[row].spans.iter().cloned());
-                }
-            }
-            Line::from(parts).centered()
-        })
-        .collect()
+pub(super) fn logo(tool: Tool, t: Theme) -> Vec<Line<'static>> {
+    let grid = match tool {
+        Tool::Oc => return opencode(t),
+        Tool::Cc => include_str!("../../logo-assets/claude-mark.txt"),
+        Tool::Cx => include_str!("../../logo-assets/openai-mark.txt"),
+        Tool::Ag => AG,
+    };
+    mark(grid, tool, t)
 }

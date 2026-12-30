@@ -4,7 +4,7 @@ use super::{
     modal::{Field, Modal},
     preview_pane::{code_blocks, wrap},
     suspend,
-    theme::{clean, clip, logos, Theme},
+    theme::{clean, clip, logo, Theme},
     view::{draw, View},
 };
 use crate::{
@@ -158,7 +158,7 @@ fn resizes_between_columns_rows_and_tiny_terminal_without_color() {
     assert!(small.contains("oc") && small.contains("cx"));
     assert_eq!(app.areas.tabs[0].y, 0);
     for tool in Tool::ALL {
-        let grid = logos(Some(tool), 120, Theme::new(false, "plain"));
+        let grid = logo(tool, Theme::new(false, "plain"));
         assert_eq!(grid.len(), 8);
         assert!(grid.iter().any(|l| l.to_string().contains('█')));
     }
@@ -169,6 +169,52 @@ fn resizes_between_columns_rows_and_tiny_terminal_without_color() {
         });
         render(&mut app, &sessions, size.0, size.1, false, true);
     }
+}
+
+#[test]
+fn rendered_logos_keep_their_own_palette_and_hit_areas() {
+    let mut app = App::default();
+    let sessions = rows();
+    let mut term = Terminal::new(TestBackend::new(120, 36)).unwrap();
+    let mut view = View {
+        sessions: &sessions,
+        warnings: &[],
+        tab: None,
+        current: false,
+        zh: false,
+        theme: Theme::new(true, "default"),
+    };
+    for light in [false, true] {
+        view.theme = Theme::new(true, if light { "light" } else { "default" });
+        term.draw(|f| draw(f, &mut app, &view)).unwrap();
+        assert_eq!(app.areas.logos.len(), 4);
+        for &(rect, tool) in &app.areas.logos {
+            let expected: &[Color] = match tool {
+                Tool::Oc if light => &[Color::Rgb(210, 210, 210), Color::Rgb(31, 31, 31)],
+                Tool::Oc => &[Color::Rgb(75, 75, 75), Color::Rgb(238, 238, 238)],
+                Tool::Cc => &[Color::Rgb(217, 119, 87)],
+                Tool::Cx if light => &[Color::Rgb(0, 0, 0)],
+                Tool::Cx => &[Color::Rgb(255, 255, 255)],
+                Tool::Ag => &[
+                    Color::Rgb(49, 134, 255),
+                    Color::Rgb(252, 65, 61),
+                    Color::Rgb(0, 185, 92),
+                    Color::Rgb(255, 228, 50),
+                ],
+            };
+            for color in expected {
+                assert!(
+                    rect.positions().any(|p| {
+                        let cell = &term.backend().buffer()[p];
+                        cell.symbol() != " " && cell.fg == *color
+                    }),
+                    "{tool:?} lacks {color:?}"
+                );
+            }
+        }
+    }
+    render(&mut app, &sessions, 80, 24, true, false);
+    assert!(app.areas.logos.is_empty());
 }
 
 #[test]
@@ -254,6 +300,22 @@ fn event_routing_and_confirmations() {
     b.zh = false;
     let mut app = App::default();
     app.refresh(&b, None);
+    for tool in Tool::ALL {
+        for expected in [Some(tool), None] {
+            render(&mut app, &b.sessions, 120, 36, true, false);
+            let rect = app.areas.logos.iter().find(|(_, t)| *t == tool).unwrap().0;
+            app.handle(
+                Event::Mouse(MouseEvent {
+                    kind: MouseEventKind::Down(MouseButton::Left),
+                    column: rect.x + rect.width / 2,
+                    row: rect.y + rect.height / 2,
+                    modifiers: KeyModifiers::NONE,
+                }),
+                &mut b,
+            );
+            assert_eq!(b.tab, expected);
+        }
+    }
     key(&mut app, &mut b, Char(' '));
     key(&mut app, &mut b, Tab);
     assert_eq!(b.tab, Some(Tool::Oc));

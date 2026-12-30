@@ -284,7 +284,14 @@ impl App {
             return None;
         }
         self.status.clear();
-        if let Some(i) = self.areas.tabs.iter().position(|a| a.contains(point)) {
+        if let Some(&(_, tool)) = self
+            .areas
+            .logos
+            .iter()
+            .find(|(rect, _)| rect.contains(point))
+        {
+            self.switch(browser, (browser.tab != Some(tool)).then_some(tool));
+        } else if let Some(i) = self.areas.tabs.iter().position(|a| a.contains(point)) {
             self.switch(browser, TABS[i]);
         } else if self.areas.search.contains(point) {
             self.back();

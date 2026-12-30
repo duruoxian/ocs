@@ -29,7 +29,9 @@
 | `Space`, `Delete` | Mark sessions, review deletion. `y` confirms, `Esc` cancels |
 | `F8`, `?`, `q` | Release or restore mouse capture, help, quit |
 
-Click a tab or list item to select it. Double-click a session to resume. The wheel scrolls the pane under the pointer. Press `F8` to select text in your terminal. Narrow layouts stack the panes. Use `v` for a larger preview.
+Click a tab or list item to select it. Double-click a session to resume. In a large window, click a pixel logo to switch tools and click it again to return to All. The wheel scrolls the pane under the pointer. Press `F8` to select text in your terminal. Narrow layouts stack the panes. Use `v` for a larger preview.
+
+On Linux and macOS, enable mouse reporting in your terminal. If clicks only select text, check the terminal settings and the `F8` toggle. When using tmux or SSH, ensure mouse events reach the terminal running ocs.
 
 ![Questions and reply](docs/screenshot-2.png)
 

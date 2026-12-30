@@ -17,6 +17,7 @@ pub(super) const TABS: [Option<Tool>; 5] = [
 #[derive(Default)]
 pub(super) struct Areas {
     pub tabs: [Rect; 5],
+    pub logos: Vec<(Rect, Tool)>,
     pub list: Rect,
     pub preview: Rect,
     pub search: Rect,
