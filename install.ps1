@@ -34,4 +34,4 @@ if ($parts -notcontains $bin) {
 } else {
     Write-Host "Installed ocs to $exe."
 }
-Write-Host 'Requires fzf >= 0.68 and session data from opencode, Claude Code, or Codex.'
+Write-Host 'Run ocs doctor to check session data and available tools.'

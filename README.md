@@ -1,95 +1,66 @@
-# ocs 🗂️
+# ocs · Open Coding Sessions
 
-> **Open Coding Sessions** — browse, search, and resume opencode / Claude Code / Codex sessions.
-> Rewritten in Rust for fast startup and easy native-binary distribution.
+[简体中文](README.zh-CN.md) · [User guide](TUTORIAL.md)
 
-English | [简体中文](README.zh-CN.md)
+Search local **OpenCode, Claude Code, Codex and Antigravity** sessions in one terminal. Press `/` to find a phrase across tools, jump to the matching turn, then resume in the original project.
 
-![Session list](docs/screenshot-1.png)
+![Grouped project sessions and a turn preview, using sample data](docs/screenshot-1.png)
 
-## Why 👀
-
-The three coding CLIs — **opencode**, **Claude Code**, and **Codex** — each make their past
-sessions hard to find. ocs brings them together in one searchable terminal interface:
-
-- 🗂️ Sessions grouped by project or directory, newest first
-- 🔀 Switch between tools from the list; your last choice is remembered
-- 🔍 Search session titles and conversation text
-- 👁️ Session details and conversation preview
-- 💬 Conversation view with expandable answers
-- ⏎ Resume in the session's original working directory
-- 🧹 Rename OpenCode sessions, fork and resume, bulk-delete, or copy a session ID
-
-![Conversation view](docs/screenshot-2.png)
-
-## Requirements 🧩
-
-- **fzf ≥ 0.68** for the interactive picker
-- Session data from at least one of opencode, Claude Code, or Codex
-- Linux, macOS, or Windows terminal
-
-The standalone ocs binary includes its Rust dependencies and SQLite; Python and Rust are not
-required to install or run a release build.
-
-## Install 📦
-
-### Linux / macOS
+## Quick start
 
 ```sh
+cargo build --release --locked
+./target/release/ocs doctor
+./target/release/ocs
+```
+
+On Windows, use `.\target\release\ocs.exe`. Both `./ocs` and `.\ocs.ps1` run the development build through Cargo. The compiled browser includes its terminal UI and SQLite. It requires no fzf or Python. Resuming a session requires the corresponding tool.
+
+Download a published binary from [GitHub Releases](https://github.com/duruoxian/ocs/releases) or use the installers below for the latest release. Build from this branch for changes that have yet to ship.
+
+```sh
+# Linux / macOS
 curl -fsSL https://raw.githubusercontent.com/duruoxian/ocs/main/install.sh | sh
 ```
 
-Supported release binaries: Linux x86_64, macOS x86_64, and macOS Apple Silicon.
-
-### Windows (PowerShell) 🪟
-
 ```powershell
-winget install junegunn.fzf
+# Windows x64
 irm https://raw.githubusercontent.com/duruoxian/ocs/main/install.ps1 | iex
 ```
 
-The installer adds `%USERPROFILE%\.local\bin` to the user PATH if needed. Reopen the terminal
-when it reports a PATH change.
+The release workflow targets x86_64 and ARM64 on Linux and macOS, plus Windows x86_64. If the installer adds `~/.local/bin` to PATH, reopen your terminal.
 
-### Build from source
-
-```sh
-cargo build --release
-```
-
-The `ocs` shell script in the checkout is a development launcher (`cargo run`); `ocs.ps1` is the
-PowerShell equivalent. Use the installers above for a prebuilt release binary.
-
-## Usage ⌨️
+## Find a session
 
 ```sh
-ocs                 # open the session picker
-ocs -h              # full command help
-ocs -p /path/to/dir # limit sessions to this directory and its descendants
-ocs --last [N]      # resume the Nth most recent session
-ocs --show ID       # inspect a session (oc:/cc:/cx: prefixes are supported)
-ocs --delete ID...  # delete sessions, after confirmation
-ocs -l              # plain-text list for pipes and scripts
+ocs                              # All tools
+ocs .                            # Current project, grouped by Git root
+ocs -p /work/atlas --tool oc     # Directory and tool filter
+ocs -l --json                    # Summaries with qualified keys
+ocs search "tool:cx dir:atlas pagination" --format tsv
+ocs --show oc:ses_example
+ocs --last 2 --print-cmd         # Preview the second most recent launch
+ocs export cc:example -o chat.md
+ocs handoff ag:example --recent 3 --changes -o next.md
+ocs stats --period week
+ocs completions bash
 ```
 
-In the picker, type to search, use the arrow keys to browse, `Enter` to resume, `→` / `←` for
-conversation view, `ctrl-r` to rename an OpenCode session, `ctrl-d` to delete, `ctrl-e` to fork
-an OpenCode session, and `ctrl-y` to copy its ID. Press `esc` to quit.
+Use `Tab` or `1–5` to switch tools, `↑↓` to move, `→` for turns and `←` to return. Press `Enter` to resume, `Ctrl+E` to fork, `n` to start a session, `h` to hand off and `s` for usage. Use `F5` to refresh, `?` for help and `q` to quit. The [guide](TUTORIAL.md) covers filters, presets, shortcuts and output formats.
 
-## Data and privacy 🔒
+![Browsing questions and a code example in the selected reply](docs/screenshot-2.png)
 
-ocs reads OpenCode's SQLite database in read-only mode and parses Claude Code and Codex JSONL
-session files. Conversation text is cached locally as JSON in the operating system's temporary
-folder to speed up repeated searches. It is not sent to a network service. Deletions require
-confirmation; Claude Code and Codex files are only removed from their respective session
-folders.
+## What ocs reads and writes
 
-## Releases
+| Tool | Source | Rename and deletion |
+| --- | --- | --- |
+| `oc` OpenCode | v2 and legacy SQLite tables, with v2 taking precedence | Updates the original title. Official CLI deletion can include child sessions |
+| `cc` Claude Code | Main JSONL transcripts under `~/.claude/projects` | Local aliases. Deletes only a verified transcript after confirmation |
+| `cx` Codex | JSONL files under `~/.codex/sessions` | Local aliases. Deletes only a verified transcript after confirmation |
+| `ag` Antigravity | `conversation_summaries.db` with FTS chunks when available | Local aliases. No native deletion. Opens the folder by default, with configurable CLI and handoff options |
 
-GitHub Releases provide standalone binaries for Linux x86_64, macOS x86_64 / Apple Silicon, and
-Windows x86_64. Linux ARM users can build from source using the instructions above. The release
-workflow builds platform assets from the tagged source.
+`ocs doctor` reports paths, executables, schemas, WAL activity, counts and parse warnings. The first run indexes history. Later runs check for changed sources. The local full-text cache at `~/.cache/ocs/index.db` contains plaintext and can be rebuilt after closing ocs. Keep `~/.local/share/ocs/meta.db` to preserve aliases, pins, tags and notes. Protect both directories and your exports.
 
-## License
+Browsing, searching and exporting work locally. Selecting a handoff target passes history to that CLI, which may send it to a model service. Export Markdown first to review the text. Deletion requires confirmation. Group deletion is disabled in All.
 
-MIT ♥️
+[MIT license](LICENSE)

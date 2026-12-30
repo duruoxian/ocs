@@ -1,5 +1,6 @@
 # Rust build output
 /target/
+/work/multi-supervisor/
 
 # Internal notes and Python cache from previous versions
 交接报告.md

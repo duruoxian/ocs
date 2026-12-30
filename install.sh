@@ -6,6 +6,7 @@ os=$(uname -s)
 arch=$(uname -m)
 case "$os:$arch" in
   Linux:x86_64|Linux:amd64) asset=ocs-linux-x86_64 ;;
+  Linux:arm64|Linux:aarch64) asset=ocs-linux-aarch64 ;;
   Darwin:x86_64) asset=ocs-macos-x86_64 ;;
   Darwin:arm64|Darwin:aarch64) asset=ocs-macos-aarch64 ;;
   *) printf 'Unsupported platform: %s %s\n' "$os" "$arch" >&2; exit 1 ;;
@@ -47,4 +48,4 @@ case ":${PATH}:" in
     fi
     ;;
 esac
-printf 'Requires fzf >= 0.68 and session data from opencode, Claude Code, or Codex.\n'
+printf 'Run ocs doctor to check session data and available tools.\n'

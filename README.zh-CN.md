@@ -1,89 +1,66 @@
-# ocs 🗂️
+# ocs · Open Coding Sessions
 
-English | 简体中文（当前）
+[English](README.md) · [中文教程](TUTORIAL.zh-CN.md)
 
-> **Open Coding Sessions** —— 浏览、搜索和继续 opencode / Claude Code / Codex 历史会话。
-> **已用 Rust 重构**，提供原生可执行文件，启动更快，安装不再需要 Python。
+在一个终端里浏览 **OpenCode、Claude Code、Codex 和 Antigravity** 的本地历史。记得当时聊过什么，却忘了用的哪家工具？按 `/` 搜正文，命中后直接跳到对应轮次。
 
-![会话列表](docs/screenshot-1.png)
+![使用示例数据的四工具会话列表和预览](docs/screenshot-1.png)
 
-## 为什么需要它 👀
-
-ocs 把三家编码 CLI 的历史会话放进一个可搜索的终端界面：
-
-- 🗂️ 按项目或目录分组，组内按最近活动排序
-- 🔀 在列表中切换工具，记住上次选择
-- 🔍 搜索会话标题和聊天内容
-- 👁️ 查看会话详情和对话预览
-- 💬 对话视图：展开或收起 AI 回答
-- ⏎ 在会话原工作目录里继续使用对应 CLI
-- 🧹 重命名 OpenCode 会话、分叉继续、批量删除、复制会话 ID
-
-![对话视图](docs/screenshot-2.png)
-
-## 依赖 🧩
-
-- **fzf ≥ 0.68**：交互式界面
-- 至少一家工具有会话数据：opencode、Claude Code 或 Codex
-- Linux、macOS 或 Windows 终端
-
-发布的独立二进制已包含 Rust 依赖和 SQLite；安装、运行发布版不需要 Python 或 Rust。
-
-## 安装 📦
-
-### Linux / macOS
+## 快速开始
 
 ```sh
+cargo build --release --locked
+./target/release/ocs doctor
+./target/release/ocs
+```
+
+Windows 使用 `.\target\release\ocs.exe`。仓库里的 `./ocs` 和 `.\ocs.ps1` 都通过 `cargo run` 启动开发版。浏览和搜索只需一个可执行文件，不依赖 fzf、Python 或外部 SQLite。续接需要相应工具。
+
+已有发布版可从 [GitHub Releases](https://github.com/duruoxian/ocs/releases) 下载，或用安装脚本安装最新发布版。若要体验尚未发布的改动，请从当前分支构建。
+
+```sh
+# Linux / macOS
 curl -fsSL https://raw.githubusercontent.com/duruoxian/ocs/main/install.sh | sh
 ```
 
-支持 Linux x86_64、macOS Intel 和 Apple Silicon。
-
-### Windows（PowerShell）🪟
-
 ```powershell
-winget install junegunn.fzf
+# Windows x64
 irm https://raw.githubusercontent.com/duruoxian/ocs/main/install.ps1 | iex
 ```
 
-安装器会在需要时将 `%USERPROFILE%\.local\bin` 加入用户 PATH；如果提示有 PATH 变更，请重开终端。
+发布工作流覆盖 Linux 和 macOS 的 x86_64、ARM64，以及 Windows x86_64。安装到 `~/.local/bin` 后，PATH 改动需要新开终端才会生效。
 
-### 从源码构建
-
-```sh
-cargo build --release
-```
-
-仓库中的 `ocs` 是开发启动脚本（调用 `cargo run`），`ocs.ps1` 是 PowerShell 对应入口。
-普通使用请通过上面的安装命令安装预编译版本。
-
-## 使用 ⌨️
+## 从搜索到继续工作
 
 ```sh
-ocs                 # 打开会话列表
-ocs -h              # 完整帮助
-ocs -p /path/to/dir # 只看指定目录（含子目录）
-ocs --last [N]      # 直接继续最近第 N 个会话
-ocs --show ID       # 查看会话（支持 oc:/cc:/cx: 前缀）
-ocs --delete ID...  # 删除会话（需确认）
-ocs -l              # 纯文本列表，适合管道和脚本
+ocs                              # 四家混合视图
+ocs .                            # 当前项目，默认归并到 Git 根目录
+ocs -p /work/atlas --tool oc     # 限定目录和工具
+ocs -l --json                    # 摘要列表，包含带前缀的 key
+ocs search "tool:cx dir:atlas 分页" --format tsv
+ocs --show oc:ses_example
+ocs --last 2 --print-cmd         # 只打印第 2 个最近会话的启动命令
+ocs export cc:example -o chat.md
+ocs handoff ag:example --recent 3 --changes -o next.md
+ocs stats --period week
+ocs completions powershell
 ```
 
-界面内：打字搜索，方向键浏览，`Enter` 继续，`→` / `←` 打开或退出对话视图，`ctrl-r`
-重命名 OpenCode 会话，`ctrl-d` 删除，`ctrl-e` 分叉 OpenCode 会话，`ctrl-y` 复制会话 ID，
-`esc` 退出。
+用 `Tab` 或 `1–5` 切换工具，`↑↓` 选择，`→` 进入对话，`←` 返回。`Enter` 续接，`Ctrl+E` 分叉，`n` 新建，`h` 接力，`s` 查看统计，`?` 显示快捷键，`q` 退出。按 `F5` 刷新。配置、筛选、快捷键及导出格式见[使用教程](TUTORIAL.zh-CN.md)。
 
-## 数据与隐私 🔒
+![定位到具体问题，查看回答和代码](docs/screenshot-2.png)
 
-ocs 以只读方式读取 OpenCode SQLite 数据库，并解析 Claude Code 与 Codex 的 JSONL 会话文件。
-为加快重复搜索，聊天文本会以 JSON 格式缓存在系统临时目录；不会发送到网络服务。
-删除操作需要确认；Claude Code 和 Codex 的文件删除仅允许发生在各自会话目录中。
+## 数据与操作范围
 
-## 发布版本
+| 工具 | 来源 | 重命名与删除 |
+| --- | --- | --- |
+| `oc` OpenCode | 同时读 v2 和旧表，重复 ID 以 v2 为准 | 改原表标题。删除调用官方 CLI，可能连带删除子会话 |
+| `cc` Claude Code | `~/.claude/projects` 中的主会话 JSONL | 本地别名。确认并复核身份后删除对应文件 |
+| `cx` Codex | `~/.codex/sessions` 中的 JSONL | 本地别名。确认并复核身份后删除对应文件 |
+| `ag` Antigravity | `conversation_summaries.db` 和可用的 FTS 分块 | 本地别名。禁止原生删除。默认打开项目目录，可配置 CLI 或导出接力 |
 
-GitHub Releases 提供 Linux x86_64、macOS Intel / Apple Silicon 和 Windows x86_64 独立二进制；
-Linux ARM 用户可按上面的步骤从源码构建。发布工作流从版本标签构建各平台文件。
+`ocs doctor` 显示路径、可执行文件、表结构、WAL 状态、会话数及解析告警。首次索引会读取历史，之后按源文件变化增量同步。全文以明文保存在本机 `~/.cache/ocs/index.db`，可关闭 ocs 后清除缓存并重建。别名、置顶、标签和备注单独保存在 `~/.local/share/ocs/meta.db`。请保护这两个目录和导出的文件。
 
-## License
+浏览、搜索和导出都在本地完成。选择接力目标会把所选历史传给目标 CLI，后者可能发送给模型服务。可先导出 Markdown 检查内容。删除需要确认，全部视图禁止整组删除。
 
-MIT ♥️
+[MIT 许可证](LICENSE)
