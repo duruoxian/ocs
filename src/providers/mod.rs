@@ -187,6 +187,9 @@ fn record(session: &mut Session, role: &str, content: Content, time: i64, model:
                 });
             }
             let turn = session.turns.last_mut().expect("turn was just initialized");
+            if !content.text.is_empty() && time > 0 {
+                turn.reply_time = time;
+            }
             append(&mut turn.assistant, &content.text);
             append(&mut turn.details, &content.details);
             if !model.is_empty() {

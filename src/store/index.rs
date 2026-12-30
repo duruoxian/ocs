@@ -27,7 +27,8 @@ CREATE INDEX IF NOT EXISTS by_source ON sessions(source_id);
 CREATE TABLE IF NOT EXISTS turns(
  id INTEGER PRIMARY KEY, session_key TEXT NOT NULL REFERENCES sessions ON DELETE CASCADE,
  turn_idx INTEGER NOT NULL, user_text TEXT NOT NULL, assistant_text TEXT NOT NULL,
- details TEXT NOT NULL, model TEXT NOT NULL, time_ms INTEGER NOT NULL, UNIQUE(session_key,turn_idx));
+ details TEXT NOT NULL, model TEXT NOT NULL, time_ms INTEGER NOT NULL,
+ reply_ms INTEGER NOT NULL DEFAULT 0, UNIQUE(session_key,turn_idx));
 CREATE VIRTUAL TABLE IF NOT EXISTS turns_fts USING fts5(user_text, assistant_text,
  content='turns',content_rowid='id',tokenize='trigram');
 CREATE TRIGGER IF NOT EXISTS turns_insert AFTER INSERT ON turns BEGIN
@@ -100,9 +101,20 @@ fn stamp(tool: Tool, path: &Path) -> Result<String> {
 
 impl Index {
     pub fn open(path: &Path, meta: &Path) -> Result<Self> {
-        let db = super::open(path)?;
+        let mut db = super::open(path)?;
         db.execute_batch(SCHEMA)
             .context("Creating ocs FTS5 index")?;
+        if !db.column_exists(None, "turns", "reply_ms")? {
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            if !tx.column_exists(None, "turns", "reply_ms")? {
+                // Re-read unchanged sources once to populate previously discarded timestamps.
+                tx.execute_batch(
+                    "ALTER TABLE turns ADD COLUMN reply_ms INTEGER NOT NULL DEFAULT 0;
+                                  UPDATE sources SET stamp='';",
+                )?;
+            }
+            tx.commit()?;
+        }
         Ok(Self {
             db,
             meta: Metadata::open(meta)?,
@@ -224,8 +236,8 @@ impl Index {
             .query_map([id], |row| row.get::<_, String>(0))?
             .collect::<rusqlite::Result<HashSet<_>>>()?;
         let mut add = tx.prepare(
-            "INSERT INTO turns(session_key,turn_idx,user_text,assistant_text,details,model,time_ms)
-             VALUES(?1,?2,?3,?4,?5,?6,?7)",
+            "INSERT INTO turns(session_key,turn_idx,user_text,assistant_text,details,model,time_ms,reply_ms)
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
         )?;
         let mut upsert = tx.prepare(
             "INSERT INTO sessions(session_key,source_id,updated_ms,summary) VALUES(?1,?2,?3,?4)
@@ -233,7 +245,7 @@ impl Index {
                  updated_ms=excluded.updated_ms, summary=excluded.summary",
         )?;
         let mut existing = tx.prepare(
-            "SELECT user_text,assistant_text,details,model,time_ms
+            "SELECT user_text,assistant_text,details,model,time_ms,reply_ms
              FROM turns WHERE session_key=?1 ORDER BY turn_idx",
         )?;
         let mut truncate = tx.prepare("DELETE FROM turns WHERE session_key=?1 AND turn_idx>=?2")?;
@@ -257,6 +269,7 @@ impl Index {
                     || r.get_ref(2)?.as_str()? != t.details
                     || r.get_ref(3)?.as_str()? != t.model
                     || r.get::<_, i64>(4)? != t.time
+                    || r.get::<_, i64>(5)? != t.reply_time
                 {
                     break;
                 }
@@ -272,7 +285,8 @@ impl Index {
                     t.assistant,
                     t.details,
                     t.model,
-                    t.time
+                    t.time,
+                    t.reply_time
                 ])?;
             }
         }
@@ -301,7 +315,7 @@ impl Index {
 
     pub fn turns(&self, key: &str) -> Result<Vec<Turn>> {
         let mut stmt = self.db.prepare_cached(
-            "SELECT user_text,assistant_text,details,model,time_ms FROM turns
+            "SELECT user_text,assistant_text,details,model,time_ms,reply_ms FROM turns
              WHERE session_key=?1 ORDER BY turn_idx",
         )?;
         let rows = stmt.query_map([key], |r| {
@@ -311,6 +325,7 @@ impl Index {
                 details: r.get(2)?,
                 model: r.get(3)?,
                 time: r.get(4)?,
+                reply_time: r.get(5)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

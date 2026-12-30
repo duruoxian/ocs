@@ -1,8 +1,10 @@
 //! Native terminal browser. All mutations and child processes go through Browser::act.
 mod app;
+mod controls;
 mod events;
 mod input;
 mod list_pane;
+mod markdown;
 mod modal;
 mod preview_pane;
 mod stats_view;
@@ -39,13 +41,13 @@ fn capture_mouse(enabled: bool) -> io::Result<()> {
 #[cfg(unix)]
 fn capture_mouse(enabled: bool) -> io::Result<()> {
     use std::io::Write;
-    // Normal tracking reports buttons and wheels, including on terminals without
-    // SGR coordinates. Avoid all-motion tracking and the competing urxvt encoding.
+    // 1002 adds button-drag reports without idle mouse motion. Keep legacy clicks
+    // for terminals without SGR coordinates.
     let mut out = io::stdout().lock();
     out.write_all(if enabled {
-        b"\x1b[?1000h\x1b[?1006h"
+        b"\x1b[?1000h\x1b[?1002h\x1b[?1006h"
     } else {
-        b"\x1b[?1006l\x1b[?1000l"
+        b"\x1b[?1006l\x1b[?1002l\x1b[?1000l"
     })?;
     out.flush()
 }
@@ -117,7 +119,10 @@ fn suspend(action: &Action) -> bool {
 
 fn apply(browser: &mut Browser, app: &mut App, action: Action) {
     let keep = app.index().map(|i| browser.sessions[i].key());
-    let reload = !matches!(action, Action::Copy(_) | Action::Handoff(_, None, ..));
+    let reload = !matches!(
+        action,
+        Action::Copy(_) | Action::Export(..) | Action::Handoff(_, None, ..)
+    );
     let result = browser.act(action);
     app.status = result.unwrap_or_else(|err| format!("{err:#}"));
     if reload {

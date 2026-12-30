@@ -1,5 +1,6 @@
 use super::{
     app::{App, TABS},
+    controls::{Command, Drag, Menu},
     modal::{Choice, Field, Modal, Outcome},
     stats_view::Stats,
     theme::tr,
@@ -71,7 +72,7 @@ impl App {
 
     fn activate(&mut self, browser: &Browser, presets: bool) -> Option<Action> {
         if self.group().is_some() {
-            self.step(1);
+            self.fold(&browser.sessions, None);
             return None;
         }
         let index = self.index()?;
@@ -127,6 +128,27 @@ impl App {
             self.quit = true;
             return None;
         }
+        self.drag = None;
+        self.last_click = None;
+        if key.code == F(8) {
+            self.menu = None;
+            self.mouse_released = !self.mouse_released;
+            return None;
+        }
+        if let Some(menu) = &mut self.menu {
+            match key.code {
+                Up | Char('k') => menu.step(-1),
+                Down | Char('j') => menu.step(1),
+                Enter => {
+                    let cmd = menu.command(menu.selected)?;
+                    self.menu = None;
+                    return self.command(cmd, browser);
+                }
+                Esc | Char('q') => self.menu = None,
+                _ => {}
+            }
+            return None;
+        }
         if let Some(dialog) = &mut self.modal {
             match dialog.key(key, browser) {
                 Outcome::Stay => {}
@@ -137,10 +159,6 @@ impl App {
                     return Some(action);
                 }
             }
-            return None;
-        }
-        if key.code == F(8) {
-            self.mouse_released = !self.mouse_released;
             return None;
         }
         if self.searching {
@@ -175,6 +193,7 @@ impl App {
             Esc | Char('q') => self.quit = true,
             Char('?') => self.modal = Some(Modal::Help(0)),
             F(5) => return Some(Action::Refresh),
+            F(6) if self.turn.is_none() => self.sort(browser),
             Tab | BackTab => {
                 let at = TABS
                     .iter()
@@ -192,7 +211,10 @@ impl App {
             Down | Char('j') => self.step(1),
             Home => self.select(0),
             End => self.select(self.len().saturating_sub(1)),
-            Right if self.group().is_some() => self.step(1),
+            Right if self.group().is_some() => self.fold(&browser.sessions, Some(false)),
+            Left if self.group().is_some() && !self.fullscreen => {
+                self.fold(&browser.sessions, Some(true))
+            }
             Right if self.turn.is_some() => self.fullscreen = !self.fullscreen,
             Right => self.open_turns(),
             Left => self.fullscreen = false,
@@ -254,18 +276,95 @@ impl App {
         None
     }
 
+    fn command(&mut self, cmd: Command, browser: &mut Browser) -> Option<Action> {
+        if self.searching
+            && !matches!(
+                cmd,
+                Command::Key(KeyCode::Enter | KeyCode::Up | KeyCode::Down)
+            )
+        {
+            self.searching = false;
+        }
+        match cmd {
+            Command::Key(code) => {
+                return self.key(KeyEvent::new(code, KeyModifiers::NONE), browser)
+            }
+            Command::Clear => {
+                self.searching = false;
+                self.query = Default::default();
+                self.refresh(browser, None);
+            }
+            Command::Fork => return Some(Action::Resume(self.index()?, true, "default".into())),
+            Command::Export => self.modal = Some(Modal::edit(Field::Export(self.index()?), "")),
+            Command::DeleteOne => {
+                // The context menu acts only on the right-clicked row, even in multi-select.
+                let selected = std::mem::take(&mut self.marked);
+                self.confirm_delete(browser);
+                self.marked = selected;
+            }
+            Command::Copy(target) => return Some(Action::Copy(target.text(self.loaded()?)?)),
+        }
+        None
+    }
+
+    fn drag_to(&mut self, p: Position) {
+        match self.drag {
+            Some(Drag::Divider) if !self.areas.divider.is_empty() => {
+                let width = u32::from(self.areas.preview.right()) + 1;
+                self.split_percent =
+                    Some(((u32::from(p.x) * 100 + width / 2) / width).min(100) as u16);
+            }
+            Some(Drag::List(grab)) => {
+                if let Some(bar) = self.areas.list_bar {
+                    let offset = bar.offset(p.y, grab);
+                    let h = usize::from(bar.track.height);
+                    self.select(self.focus().clamp(offset, offset + h - 1));
+                    self.offset = offset;
+                }
+            }
+            Some(Drag::Preview(grab)) => {
+                if let Some(bar) = self.areas.preview_bar {
+                    self.preview.top = bar.offset(p.y, grab);
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn mouse(&mut self, event: MouseEvent, browser: &mut Browser) -> Option<Action> {
         use MouseEventKind::*;
-        if self.search_deadline.is_some() && matches!(event.kind, Down(_) | ScrollUp | ScrollDown) {
-            // The row under the pointer may change as the pending result arrives.
-            self.refresh(browser, None);
+        if self.mouse_released {
             return None;
         }
         let point = Position::new(event.column, event.row);
+        if event.kind == Drag(MouseButton::Left) {
+            self.drag_to(point);
+            return None;
+        }
+        self.drag = None;
+        if self.search_deadline.is_some() && matches!(event.kind, Down(_) | ScrollUp | ScrollDown) {
+            let pending = self
+                .areas
+                .buttons
+                .iter()
+                .find(|(rect, _)| rect.contains(point))
+                .map(|(_, cmd)| *cmd);
+            if event.kind == Down(MouseButton::Left)
+                && matches!(pending, Some(Command::Clear | Command::Key(KeyCode::Enter)))
+            {
+                return self.command(pending?, browser);
+            }
+            // Do not activate a result at coordinates from a stale search.
+            self.refresh(browser, None);
+            return None;
+        }
         if matches!(event.kind, ScrollUp | ScrollDown) {
+            self.last_click = None;
             let delta = if event.kind == ScrollUp { -1 } else { 1 };
             if let Some(dialog) = &mut self.modal {
                 dialog.navigate(delta);
+            } else if let Some(menu) = &mut self.menu {
+                menu.step(delta);
             } else if self.areas.preview.contains(point) {
                 self.preview.scroll(3 * delta);
             } else if self.areas.list.contains(point) {
@@ -273,17 +372,71 @@ impl App {
             }
             return None;
         }
-        if self.modal.is_some() {
+        let left = event.kind == Down(MouseButton::Left);
+        if !left && event.kind != Down(MouseButton::Right) {
             return None;
         }
-        if event.kind == Down(MouseButton::Right) {
-            self.mouse_released = true;
-            return None;
-        }
-        if event.kind != Down(MouseButton::Left) {
+        if let Some(dialog) = &mut self.modal {
+            if left && self.areas.close.contains(point) {
+                self.modal = None;
+            } else if left && self.areas.choices.contains(point) {
+                if let Modal::Choose { selected, .. } = dialog {
+                    *selected =
+                        self.areas.choice_start + usize::from(point.y - self.areas.choices.y);
+                    return self.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE), browser);
+                }
+            }
             return None;
         }
         self.status.clear();
+        let last_click = self.last_click.take();
+        if let Some(menu) = self.menu.take() {
+            if left {
+                if self.areas.menu.contains(point) {
+                    let cmd =
+                        menu.command(menu.start + usize::from(point.y - self.areas.menu.y))?;
+                    return self.command(cmd, browser);
+                }
+                return None;
+            }
+        }
+        if !left {
+            if self.areas.list.contains(point) {
+                let i = self.offset + usize::from(point.y - self.areas.list.y);
+                if i >= self.len() {
+                    return None;
+                }
+                self.select(i);
+            } else if !self.areas.preview.contains(point) {
+                return None;
+            }
+            self.searching = false;
+            self.menu = Some(Menu::open(self, &browser.sessions, point, browser.zh));
+            return None;
+        }
+        if let Some(&(_, cmd)) = self
+            .areas
+            .buttons
+            .iter()
+            .find(|(rect, _)| rect.contains(point))
+        {
+            return self.command(cmd, browser);
+        }
+        if self.areas.divider.contains(point) {
+            self.drag = Some(super::controls::Drag::Divider);
+        } else if let Some(bar) = self.areas.list_bar.filter(|bar| bar.track.contains(point)) {
+            self.drag = Some(super::controls::Drag::List(bar.grab(point)));
+        } else if let Some(bar) = self
+            .areas
+            .preview_bar
+            .filter(|bar| bar.track.contains(point))
+        {
+            self.drag = Some(super::controls::Drag::Preview(bar.grab(point)));
+        }
+        if self.drag.is_some() {
+            self.drag_to(point);
+            return None;
+        }
         if let Some(&(_, tool)) = self
             .areas
             .logos
@@ -309,11 +462,12 @@ impl App {
                 if self.areas.preview.is_empty() {
                     self.fullscreen = true
                 }
+            } else if self.group().is_some() {
+                self.fold(&browser.sessions, None);
             } else if event.modifiers.contains(KeyModifiers::CONTROL) {
                 self.toggle_mark();
                 self.last_click = None;
-            } else if self
-                .last_click
+            } else if last_click
                 .is_some_and(|(row, t)| row == i && t.elapsed() < Duration::from_millis(400))
             {
                 self.last_click = None;
@@ -342,7 +496,12 @@ impl App {
                 self.key(k, browser)
             }
             Event::Mouse(m) => self.mouse(m, browser),
-            Event::Paste(value) => {
+            Event::Resize(..) => {
+                self.drag = None;
+                self.last_click = None;
+                None
+            }
+            Event::Paste(value) if self.menu.is_none() => {
                 if let Some(Modal::Edit(_, editor)) = &mut self.modal {
                     editor.paste(&value);
                 } else if self.modal.is_none() {

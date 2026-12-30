@@ -1,9 +1,11 @@
 use super::{
-    app::{App, Row},
+    app::{App, Order, Row},
+    controls::{button, Command, Scrollbar},
     theme::{clean, clip, tr, Theme},
 };
 use crate::model::Session;
-use chrono::{DateTime, Local};
+use chrono::Utc;
+use crossterm::event::KeyCode;
 use ratatui::{
     layout::Rect,
     style::Modifier,
@@ -34,17 +36,17 @@ fn group_name(path: &str, width: usize) -> String {
 }
 
 fn time(ms: i64) -> String {
-    let Some(dt) = DateTime::from_timestamp_millis(ms).filter(|_| ms > 0) else {
-        return "     ".into();
-    };
-    let time = dt.with_timezone(&Local);
-    let today = Local::now().date_naive();
-    time.format(if time.date_naive() == today {
-        "%H:%M"
-    } else {
-        "%m-%d"
-    })
-    .to_string()
+    if ms <= 0 {
+        return String::new();
+    }
+    let secs = Utc::now().timestamp_millis().saturating_sub(ms).max(0) / 1000;
+    match secs {
+        0..60 => format!("{secs}s"),
+        60..3600 => format!("{}m", secs / 60),
+        3600..86400 => format!("{}h", secs / 3600),
+        86400..31536000 => format!("{}d", secs / 86400),
+        _ => format!("{}y", secs / 31536000),
+    }
 }
 
 pub(super) fn title_spans(title: &str, highlights: &[usize], t: Theme) -> Vec<Span<'static>> {
@@ -97,9 +99,14 @@ fn row_line(app: &App, rows: &[Session], pos: usize, width: usize, t: Theme) -> 
             Row::Group(range) => {
                 let session = &rows[app.hits[range.start].index];
                 let count = format!("  {}", range.len());
+                let arrow = if app.collapsed.contains(&session.group) {
+                    "▶"
+                } else {
+                    "▼"
+                };
                 let name = group_name(&session.group, width.saturating_sub(4 + count.len()));
                 spans.push(Span::styled(
-                    format!("◆ {name}"),
+                    format!("{arrow} {name}"),
                     t.amber.add_modifier(Modifier::BOLD),
                 ));
                 spans.push(Span::styled(count, t.amber));
@@ -119,13 +126,17 @@ fn row_line(app: &App, rows: &[Session], pos: usize, width: usize, t: Theme) -> 
                     format!("{} ", s.tool.id()),
                     t.brand(s.tool).add_modifier(Modifier::BOLD),
                 ));
-                let extra = if let Some(i) = hit.turn {
+                let mut extra = if let Some(i) = hit.turn {
                     format!("  #{}", i + 1)
                 } else if width >= 29 {
                     format!("  {}", time(s.updated))
                 } else {
                     String::new()
                 };
+                if width >= 38 && !s.model.is_empty() {
+                    let model = clean(s.model.rsplit('/').next().unwrap_or_default());
+                    extra = format!("  {}{extra}", clip(&model, (width / 4).min(18)));
+                }
                 let w = width.saturating_sub(7 + extra.width());
                 let title = clip(&clean(&s.title), w);
                 spans.extend(title_spans(&title, &hit.highlights, t));
@@ -159,7 +170,7 @@ pub(super) fn draw(
     let heading = if app.turn.is_some() {
         tr(zh, " ← 返回  ·  提问 ", " ← Back  ·  Questions ").to_string()
     } else {
-        format!(" {}  {} ", tr(zh, "会话", "Sessions"), app.hits.len())
+        tr(zh, " 项目与会话 ", " Projects ").to_owned()
     };
     let block = Block::new()
         .borders(Borders::ALL)
@@ -171,6 +182,23 @@ pub(super) fn draw(
     app.areas.list = list;
     if app.turn.is_some() {
         app.areas.back = Rect::new(area.x, area.y, area.width, 1);
+    } else {
+        let order = if app.order == Order::Oldest {
+            tr(zh, " 时间 ↑ ", " Oldest ↑ ")
+        } else if app.query.text.is_empty() || app.order == Order::Newest {
+            tr(zh, " 时间 ↓ ", " Newest ↓ ")
+        } else {
+            tr(zh, " 相关度 ", " Ranked ")
+        };
+        let w = order.width() as u16;
+        button(
+            frame,
+            &mut app.areas,
+            Rect::new(area.right() - 1 - w, area.y, w, 1),
+            order,
+            t.amber,
+            Command::Key(KeyCode::F(6)),
+        );
     }
     let h = list.height as usize;
     app.offset = visible_start(app.offset, app.focus(), h, app.len());
@@ -179,6 +207,7 @@ pub(super) fn draw(
         let line = row_line(app, sessions, pos, list.width as usize, t);
         frame.render_widget(line, row);
     }
+    app.areas.list_bar = Scrollbar::draw(frame, list, app.len(), app.offset, t);
     if app.len() == 0 {
         frame.render_widget(
             Line::styled(tr(zh, " 无匹配会话", " No matching sessions"), t.muted),

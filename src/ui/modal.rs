@@ -1,4 +1,5 @@
 use super::{
+    app::Areas,
     input::Editor,
     list_pane::visible_start,
     preview_pane::{code_blocks, wrap},
@@ -23,6 +24,7 @@ pub(super) enum Field {
     Tags(usize),
     Note(usize),
     File(usize, usize, bool),
+    Export(usize),
 }
 
 impl Field {
@@ -32,6 +34,11 @@ impl Field {
             Self::Tags(_) => tr(zh, "标签（逗号分隔）", "Tags (comma-separated)"),
             Self::Note(_) => tr(zh, "备注", "Note"),
             Self::File(..) => tr(zh, "导出 Markdown 文件路径", "Markdown file path"),
+            Self::Export(_) => tr(
+                zh,
+                "导出完整对话（含活动摘要）",
+                "Export full Markdown including activity",
+            ),
         }
     }
 
@@ -49,6 +56,7 @@ impl Field {
                     .collect(),
             )),
             Self::Note(i) => Some(Action::Note(i, value.into())),
+            Self::Export(i) if !value.is_empty() => Some(Action::Export(i, value.into())),
             Self::File(i, n, changes) if !value.is_empty() => {
                 Some(Action::Handoff(i, None, n, changes, Some(value.into())))
             }
@@ -278,6 +286,31 @@ fn help(zh: bool, t: Theme, width: usize) -> Vec<Line<'static>> {
         ),
         ("Tab  1–5", "切换工具", "Switch tools"),
         (
+            "F6",
+            "切换项目与会话的时间顺序",
+            "Toggle project and session order",
+        ),
+        (
+            "← → Enter",
+            "项目行收起 / 展开 / 切换",
+            "Project row: close / open / toggle",
+        ),
+        (
+            "",
+            "收起时取消组内勾选",
+            "Collapsing a project unmarks its sessions",
+        ),
+        (
+            "",
+            "右键操作菜单 · 拖动分隔线或滚动条",
+            "Right-click menu · drag divider or scrollbar",
+        ),
+        (
+            "",
+            "点击消息或代码块旁的复制按钮",
+            "Click Copy beside a message or code block",
+        ),
+        (
             "c  F5",
             "当前项目 / 刷新索引",
             "Current project / refresh index",
@@ -340,6 +373,7 @@ pub(super) fn draw(
     sessions: &[crate::model::Session],
     zh: bool,
     t: Theme,
+    areas: &mut Areas,
 ) {
     let screen = frame.area();
     let (max_w, max_h) = match modal {
@@ -358,6 +392,7 @@ pub(super) fn draw(
     let width = (w - 4) as usize;
     let mut body = Rect::new(area.x + 2, area.y + 1, w - 4, h - 3);
     frame.render_widget(Clear, area);
+    frame.buffer_mut().set_style(area, t.surface);
     let mut footer = tr(zh, "↑↓ 滚动 · Esc 返回", "↑↓ scroll · Esc back");
     let mut title_style = t.blue;
     let mut lines = Vec::new();
@@ -475,6 +510,13 @@ pub(super) fn draw(
                 body.height -= 1;
             }
             start = visible_start(0, *selected, body.height.into(), labels.len());
+            areas.choices = Rect::new(
+                body.x,
+                body.y,
+                body.width,
+                usize::from(body.height).min(labels.len().saturating_sub(start)) as u16,
+            );
+            areas.choice_start = start;
             for (i, label) in labels.iter().enumerate() {
                 let prefix = if i == *selected { "▸ " } else { "  " };
                 lines.push(Line::styled(
@@ -510,6 +552,8 @@ pub(super) fn draw(
             title_style.add_modifier(Modifier::BOLD),
         ));
     frame.render_widget(block, area);
+    areas.close = Rect::new(area.right() - 4, area.y, 3, 1);
+    frame.render_widget(Line::styled(" × ", t.amber), areas.close);
     frame.render_widget(
         Line::styled(clip(footer, width), t.muted),
         Rect::new(area.x + 2, area.bottom() - 2, w - 4, 1),

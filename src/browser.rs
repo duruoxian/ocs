@@ -25,6 +25,7 @@ pub enum Action {
     Note(usize, String),
     Delete(Vec<usize>),
     Copy(String),
+    Export(usize, String),
     Resume(usize, bool, String),
     New(Tool, String, String),
     Handoff(usize, Option<Tool>, usize, bool, Option<String>),
@@ -224,6 +225,10 @@ impl Browser {
             Action::Copy(text) => {
                 ops::copy(&text)?;
                 return Ok(self.tr("已复制", "Copied"));
+            }
+            Action::Export(i, path) => {
+                export_file(Path::new(&path), &ops::markdown(&self.load(i)?))?;
+                return Ok(format!("{} {path}", self.tr("已导出", "Exported")));
             }
             Action::New(tool, dir, preset) => {
                 ops::new_session(&self.cfg, tool, &dir, &preset, false)?

@@ -88,3 +88,30 @@ fn jsonl_scan_skips_agents_tracks_changes_and_drops_removed_files() -> anyhow::R
     assert!(idx.matches("new question", std::iter::empty())?.is_empty());
     Ok(())
 }
+
+#[test]
+fn upgrading_existing_turn_cache_recovers_reply_time_once() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut cfg = Config::default();
+    cfg.paths
+        .insert("claude".into(), dir.path().display().to_string());
+    let root = cfg.source(Tool::Cc);
+    fs::create_dir_all(&root)?;
+    fs::write(
+        root.join("demo.jsonl"),
+        r#"{"type":"user","sessionId":"demo","timestamp":"2026-01-01T00:00:00Z","message":{"content":"hello world"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:02Z","message":{"content":"hello back"}}"#,
+    )?;
+    let (cache, meta) = (dir.path().join("i"), dir.path().join("m"));
+    let mut idx = Index::open(&cache, &meta)?;
+    idx.sync(&cfg, Tool::Cc)?;
+    drop(idx);
+    Connection::open(&cache)?.execute_batch("ALTER TABLE turns DROP COLUMN reply_ms;")?;
+    let mut idx = Index::open(&cache, &meta)?;
+    assert_eq!(idx.sync(&cfg, Tool::Cc)?.scanned, 1);
+    let turn = &idx.turns("cc:demo")?[0];
+    assert_eq!(turn.reply_time - turn.time, 2000);
+    assert_eq!(idx.matches("hello back", std::iter::empty())?.len(), 1);
+    assert_eq!(idx.sync(&cfg, Tool::Cc)?.scanned, 0);
+    Ok(())
+}

@@ -25,12 +25,13 @@ def exchange(fd, data, marker):
                 break
             received.extend(chunk)
         elif marker in received:
-            return
+            return received
     assert marker in received, (data, marker, received[-300:])
+    return received
 
 
-def click(x, y):
-    return f"\033[<0;{x};{y}M\033[<0;{x};{y}m".encode()
+def click(x, y, button=0):
+    return f"\033[<{button};{x};{y}M\033[<{button};{x};{y}m".encode()
 
 
 def verify(binary, root):
@@ -57,12 +58,26 @@ def verify(binary, root):
         fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", 36, 120, 0, 0))
         os.execve(binary, [binary], env)
     try:
-        exchange(fd, b"", b"\033[?1006h")
+        initial = exchange(fd, b"", b"\033[?1006h")
+        assert b"\033[?1002h" in initial
         # At 120 columns the Codex mark occupies columns 74 through 89.
         exchange(fd, click(80, 4), "█".encode())
-        # Claude tab via the older X10 coordinate format, then double-click row 2.
+        # Claude tab via legacy coordinates. Collapse and expand the project.
         exchange(fd, b"\033[M" + bytes([32, 32 + 60, 32 + 10]), b"Example")
-        exchange(fd, click(9, 15) * 2, b"\033[?1006l")
+        exchange(fd, click(4, 15), "▶".encode())
+        exchange(fd, click(4, 15), "▼".encode())
+        # Drag from column 51 to 73 and use the relocated sort button.
+        exchange(fd, b"\033[<0;51;22M\033[<32;73;22M\033[<0;73;22m", b"Newest")
+        # Ratatui only rewrites "Old"/"New" and the arrow, skipping "est".
+        exchange(fd, click(68, 14), b"Old")
+        exchange(fd, click(68, 14), b"New")
+        exchange(fd, click(9, 17, 2), b"transcript")
+        exchange(fd, click(10, 21), b"\033[?25h")
+        exchange(fd, b"\033[19~", b"\033[?1002l")
+        exchange(fd, b"\033[19~", b"\033[?1002h")
+        exchange(fd, b"\033", b"\033[?25l")
+        # Row 2 still launches the selected session in the isolated mock CLI.
+        exchange(fd, click(9, 17) * 2, b"\033[?1006l")
         assert (root / "clicked").read_text() == "--resume test-1"
         os.write(fd, b"q")
         for _ in range(100):

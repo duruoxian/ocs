@@ -18,6 +18,8 @@
 | --- | --- |
 | `Tab` / `Shift+Tab`, `1–5` | All, OpenCode, Claude Code, Codex, Antigravity |
 | `↑↓` / `j k`, `Home End` | Select a group, session or question |
+| `←`, `→`, `Enter` on a project | Collapse, expand, toggle |
+| `F6` | Cycle through time order and, during search, relevance. Pins stay first |
 | `/`, `Ctrl+U`, `Esc` | Start search, clear the input, dismiss a filter or go back |
 | `c`, `F5` | Toggle current project, refresh the index |
 | `→ ←`, `v`, `i` | Enter or leave turns, full preview, activity markers |
@@ -29,13 +31,28 @@
 | `Space`, `Delete` | Mark sessions, review deletion. `y` confirms, `Esc` cancels |
 | `F8`, `?`, `q` | Release or restore mouse capture, help, quit |
 
-Click a tab or list item to select it. Double-click a session to resume. In a large window, click a pixel logo to switch tools and click it again to return to All. The wheel scrolls the pane under the pointer. Press `F8` to select text in your terminal. Narrow layouts stack the panes. Use `v` for a larger preview.
+### Browse with the mouse
+
+- Click a tab or pixel logo to select a tool. Click the same logo again to return to All. The search box shows live counts. Click `×` to clear it.
+- Click a project row to collapse or expand it. Its count reflects the current filters. Click the sort label above the list to change the order. Session rows show the tool, age, pin and model when available. A turn number replaces the age for body matches.
+- Click once to select a session, twice to resume. Right-click for session actions, including Fork for supported tools. The bottom buttons change during search, multi-selection and preview.
+- Scroll the pane under the pointer, drag either scrollbar or drag the blue divider to resize the panes. Narrow windows stack the panes. Press `v` to enlarge the preview or `F8` to select text in the terminal.
+
+Collapsing a project clears its marks and disables group deletion. Changing tools or filters clears all marks. Right-click **Delete session** to target just that session. Use **Delete marked** for a batch. Both actions require reviewing the list and pressing `y` to confirm.
 
 On Linux and macOS, enable mouse reporting in your terminal. If clicks only select text, check the terminal settings and the `F8` toggle. When using tmux or SSH, ensure mouse events reach the terminal running ocs.
 
-![Questions and reply](docs/screenshot-2.png)
+### Read and copy messages
+
+The chronological preview opens at the latest turn or first search match. Press `→` to browse one question at a time and `←` to return. Times use the local time zone and are omitted when unavailable. Model and usage come from the session log. Click **Details** for paths, tags, notes, usage breakdown and activity markers.
+
+The preview renders Markdown headings, lists, quotes, tables, inline code and code blocks. Common keywords, strings, numbers and comments are highlighted. Click **Copy** next to a message for its original text or next to a code block for just the code. The top **Copy** action and `y` copy the active turn’s reply.
+
+![Single turn with usage details and code copying](docs/screenshot-2.png)
 
 ## Start, hand off and export
+
+Right-click **Export transcript**, enter a new path and press `Enter` to save all questions, answers and activity summaries as Markdown. Existing files are never overwritten.
 
 Select a project and press `n` to choose a tool and preset. On a session, press `h` and type the number of recent turns to keep (default 5). Enter `0` for all user requests and the last reply. Press `d` to include recorded file and line counts. Choose the clipboard, a file or a target tool and confirm with `Enter`.
 
@@ -94,5 +111,7 @@ Data paths in `[paths]` take precedence over environment variables and defaults.
 ## Cache and deletion
 
 `OCS_CACHE_DIR` stores `index.db` and `OCS_DATA_DIR` stores `meta.db`. Defaults are `~/.cache/ocs` and `~/.local/share/ocs`. XDG config, data and cache locations are respected. The first scan creates a plaintext full-text index. The old temporary `filecache.json` is neither read nor automatically removed.
+
+On upgrade, old indexes rescan sources once to recover available reply times. The index can be rebuilt. Back up `meta.db` separately to keep pins, tags and notes.
 
 `ocs --delete cc:full-id` shows the targets and asks for confirmation. All disables group deletion. In a tool tab a group covers only visible sessions from that tool. For Claude and Codex, ocs rechecks the file path and refuses to delete transcripts with missing or conflicting native session IDs or unreadable records. The OpenCode CLI may also remove child sessions. Antigravity deletion is disabled. There is no undo.

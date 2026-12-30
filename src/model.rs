@@ -72,6 +72,8 @@ pub struct Turn {
     pub details: String,
     pub model: String,
     pub time: i64,
+    #[serde(default)]
+    pub reply_time: i64,
 }
 
 #[derive(Default, Clone, Debug, Serialize, Deserialize)]

@@ -9,6 +9,7 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 pub(super) struct Theme {
     color: bool,
     light: bool,
+    pub surface: Style,
     pub muted: Style,
     pub blue: Style,
     pub amber: Style,
@@ -54,6 +55,13 @@ impl Theme {
         Self {
             color,
             light,
+            surface: if color && !light {
+                plain
+                    .bg(Color::Rgb(17, 21, 30))
+                    .fg(Color::Rgb(220, 225, 236))
+            } else {
+                plain
+            },
             muted,
             blue,
             amber,

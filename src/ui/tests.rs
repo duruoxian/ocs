@@ -1,5 +1,6 @@
 use super::{
     app::{App, Row},
+    controls::Command as Control,
     input::Editor,
     modal::{Field, Modal},
     preview_pane::{code_blocks, wrap},
@@ -271,14 +272,13 @@ fn key(app: &mut App, b: &mut Browser, code: KeyCode) -> Option<Action> {
     app.handle(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)), b)
 }
 
-#[test]
-fn event_routing_and_confirmations() {
+fn isolated_browser() -> Option<Browser> {
     // Run with a private cache and metadata database without mutating the parent test process.
     const CHILD: &str = "OCS_UI_UNIT_CHILD";
     if env::var_os(CHILD).is_none() {
         let tmp = tempfile::tempdir().unwrap();
         let child = Command::new(env::current_exe().unwrap())
-            .args(["--exact", "ui::tests::event_routing_and_confirmations"])
+            .args(["--exact", std::thread::current().name().unwrap()])
             .env(CHILD, "1")
             .env("OCS_CACHE_DIR", tmp.path())
             .env("OCS_DATA_DIR", tmp.path())
@@ -291,13 +291,21 @@ fn event_routing_and_confirmations() {
             String::from_utf8_lossy(&child.stderr)
         );
         assert!(tmp.path().join("index.db").exists());
-        return;
+        return None;
     }
-    use KeyCode::*;
     let mut b = Browser::open(Config::default(), vec![], None, false).unwrap();
     b.sessions = rows();
     b.tab = None;
     b.zh = false;
+    Some(b)
+}
+
+#[test]
+fn event_routing_and_confirmations() {
+    use KeyCode::*;
+    let Some(mut b) = isolated_browser() else {
+        return;
+    };
     let mut app = App::default();
     app.refresh(&b, None);
     for tool in Tool::ALL {
@@ -398,4 +406,275 @@ fn event_routing_and_confirmations() {
     key(&mut app, &mut b, Char('5'));
     key(&mut app, &mut b, Delete);
     assert!(app.modal.is_none() && app.status.contains("Antigravity"));
+}
+
+fn mouse(
+    app: &mut App,
+    b: &mut Browser,
+    kind: MouseEventKind,
+    column: u16,
+    row: u16,
+) -> Option<Action> {
+    app.handle(
+        Event::Mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        }),
+        b,
+    )
+}
+
+fn click(app: &mut App, b: &mut Browser, cmd: Control) -> Option<Action> {
+    let (rect, _) = *app.areas.buttons.iter().find(|(_, c)| *c == cmd).unwrap();
+    mouse(
+        app,
+        b,
+        MouseEventKind::Down(MouseButton::Left),
+        rect.x,
+        rect.y,
+    )
+}
+
+#[test]
+fn folds_sort_and_filter_never_mark_hidden_children() {
+    use KeyCode::*;
+    let Some(mut b) = isolated_browser() else {
+        return;
+    };
+    b.tab = Some(Tool::Oc);
+    b.sessions[0].updated = 30;
+    b.sessions[2].updated = 20;
+    b.sessions[3].updated = 10;
+    let mut app = App::default();
+    app.refresh(&b, None);
+    app.toggle_mark();
+    let screen = render(&mut app, &b.sessions, 120, 36, true, false);
+    assert!(screen.contains("▼ /demo/cli  2"));
+    let r = app.areas.list;
+    mouse(
+        &mut app,
+        &mut b,
+        MouseEventKind::Down(MouseButton::Left),
+        r.x + 2,
+        r.y,
+    );
+    assert_eq!(app.rows, [Row::Group(0..2), Row::Group(2..3), Row::Item(2)]);
+    assert!(app.marked.is_empty());
+    assert!(app.delete_targets(&b.sessions, b.tab, false).is_err());
+    app.marked.insert(0);
+    assert!(app.delete_targets(&b.sessions, b.tab, false).is_err());
+    app.marked.clear();
+    render(&mut app, &b.sessions, 120, 36, true, false);
+    click(&mut app, &mut b, Control::Key(F(6)));
+    assert_eq!(app.hits[0].index, 3);
+    assert_eq!(app.row, 2);
+    key(&mut app, &mut b, Right);
+    assert_eq!(app.group().unwrap().len(), 2);
+    key(&mut app, &mut b, Right);
+    assert_eq!(app.index(), Some(2));
+    app.toggle_mark();
+    key(&mut app, &mut b, F(6));
+    assert_eq!(app.index(), Some(2));
+    assert!(app.marked.contains(&2));
+    key(&mut app, &mut b, Char('/'));
+    key(&mut app, &mut b, Char('a'));
+    render(&mut app, &b.sessions, 120, 36, true, false);
+    click(&mut app, &mut b, Control::Clear);
+    assert!(!app.searching && app.query.text.is_empty() && app.marked.is_empty());
+    assert_eq!(app.hits.len(), 3);
+}
+
+#[test]
+fn right_click_targets_single_row_and_requires_delete_confirmation() {
+    use KeyCode::*;
+    use MouseEventKind::Down as Press;
+    let Some(mut b) = isolated_browser() else {
+        return;
+    };
+    let mut app = App::default();
+    app.refresh(&b, None);
+    app.toggle_mark();
+    for command in [
+        Control::Export,
+        Control::DeleteOne,
+        Control::Fork,
+        Control::Key(Char('r')),
+    ] {
+        render(&mut app, &b.sessions, 120, 36, true, false);
+        let list = app.areas.list;
+        mouse(
+            &mut app,
+            &mut b,
+            Press(MouseButton::Right),
+            list.x + 1,
+            list.y + 2,
+        );
+        assert_eq!(app.index(), Some(1));
+        render(&mut app, &b.sessions, 120, 36, true, false);
+        let area = app.areas.menu;
+        let dy = (0..area.height)
+            .find(|&y| app.menu.as_ref().unwrap().command(y.into()) == Some(command))
+            .unwrap();
+        let action = mouse(
+            &mut app,
+            &mut b,
+            Press(MouseButton::Left),
+            area.x,
+            area.y + dy,
+        );
+        assert!(app.menu.is_none());
+        match command {
+            Control::Export => {
+                app.handle(Event::Paste("out.md".into()), &mut b);
+                assert!(
+                    matches!(key(&mut app,&mut b,Enter),Some(Action::Export(1,p)) if p=="out.md")
+                );
+            }
+            Control::DeleteOne => {
+                assert!(matches!(&app.modal,Some(Modal::Delete{targets,..}) if targets==&[1]));
+                assert!(key(&mut app, &mut b, Enter).is_none());
+                key(&mut app, &mut b, Esc);
+                assert!(app.marked.contains(&0));
+            }
+            Control::Fork => assert!(matches!(action, Some(Action::Resume(1, true, _)))),
+            _ => {
+                assert!(matches!(&app.modal, Some(Modal::Edit(Field::Rename(1), _))));
+                key(&mut app, &mut b, Esc);
+            }
+        }
+    }
+    key(&mut app, &mut b, F(8));
+    mouse(&mut app, &mut b, Press(MouseButton::Right), 3, 16);
+    assert!(app.mouse_released && app.menu.is_none());
+}
+
+#[test]
+fn timeline_copies_raw_messages_and_blocks_by_turn_after_scroll() {
+    use super::preview_pane::CopyTarget;
+    let Some(mut b) = isolated_browser() else {
+        return;
+    };
+    let mut app = App::default();
+    app.refresh(&b, None);
+    let mut full = b.sessions[0].clone();
+    let code = "fn main() { print(\"你好\"); }";
+    let answer =
+        format!("# Heading\n**Strong** and `inline`\n~~~rust\n{code}\n~~~\n~~~sql\nSELECT 42\n~~~");
+    full.turns = vec![
+        Turn {
+            user: "*First*".into(),
+            assistant: answer.clone(),
+            time: 1_800_000_000_000,
+            reply_time: 1_800_000_060_000,
+            ..Default::default()
+        },
+        Turn {
+            user: "Next".into(),
+            assistant: "different answer".repeat(160),
+            ..Default::default()
+        },
+    ];
+    app.cache = Some((0, full));
+    render(&mut app, &b.sessions, 120, 36, true, false);
+    let bar = app.areas.preview_bar.unwrap().track;
+    mouse(
+        &mut app,
+        &mut b,
+        MouseEventKind::Down(MouseButton::Left),
+        bar.x,
+        bar.y,
+    );
+    let screen = render(&mut app, &b.sessions, 120, 36, true, false);
+    assert!(screen.contains("Strong and inline") && !screen.contains("**Strong**"));
+    for (reply, block, expected) in [
+        (false, None, "*First*"),
+        (true, None, answer.as_str()),
+        (true, Some(0), code),
+        (true, Some(1), "SELECT 42"),
+    ] {
+        let action = click(
+            &mut app,
+            &mut b,
+            Control::Copy(CopyTarget {
+                turn: 0,
+                reply,
+                block,
+            }),
+        );
+        assert!(matches!(action,Some(Action::Copy(s)) if s==expected));
+    }
+    mouse(
+        &mut app,
+        &mut b,
+        MouseEventKind::Down(MouseButton::Left),
+        bar.x,
+        bar.y,
+    );
+    mouse(
+        &mut app,
+        &mut b,
+        MouseEventKind::Drag(MouseButton::Left),
+        bar.x,
+        bar.bottom(),
+    );
+    assert!(app.preview.top > 15);
+    render(&mut app, &b.sessions, 120, 36, true, false);
+    assert!(!app
+        .areas
+        .buttons
+        .iter()
+        .any(|(_, c)| matches!(c, Control::Copy(_))));
+    click(&mut app, &mut b, Control::Key(KeyCode::Char('v')));
+    assert!(app.fullscreen);
+}
+
+#[test]
+fn drag_changes_split_and_scrolls_list_then_stops_on_release() {
+    use MouseButton::Left;
+    use MouseEventKind::*;
+    let Some(mut b) = isolated_browser() else {
+        return;
+    };
+    b.sessions = (0..80)
+        .map(|i| Session {
+            id: i.to_string(),
+            group: "/demo".into(),
+            ..Default::default()
+        })
+        .collect();
+    let mut app = App::default();
+    app.refresh(&b, None);
+    render(&mut app, &b.sessions, 120, 24, false, true);
+    let d = app.areas.divider;
+    mouse(&mut app, &mut b, Down(Left), d.x, d.y);
+    mouse(&mut app, &mut b, Drag(Left), 72, d.y);
+    mouse(&mut app, &mut b, Up(Left), 72, d.y);
+    mouse(&mut app, &mut b, Drag(Left), 35, d.y);
+    render(&mut app, &b.sessions, 120, 24, false, true);
+    assert_eq!(app.areas.divider.x, 72);
+    let bar = app.areas.list_bar.unwrap().track;
+    mouse(&mut app, &mut b, Down(Left), bar.x, bar.y);
+    mouse(&mut app, &mut b, Drag(Left), bar.x, bar.bottom() - 1);
+    assert_eq!(app.offset + usize::from(bar.height), app.len());
+    render(&mut app, &b.sessions, 48, 20, false, true);
+    assert!(app.areas.divider.is_empty());
+}
+
+#[test]
+fn syntax_distinguishes_keywords_strings_numbers_and_comments() {
+    let t = Theme::new(true, "default");
+    let line = super::markdown::syntax("let x = (42, \"中文\"); // demo", "rust", t);
+    for (word, style) in [
+        ("let", t.pink),
+        ("42", t.amber),
+        ("\"中文\"", t.green),
+        ("// demo", t.muted),
+    ] {
+        assert!(line
+            .spans
+            .iter()
+            .any(|s| s.content == word && s.style.fg == style.fg));
+    }
 }
