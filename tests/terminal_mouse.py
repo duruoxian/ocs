@@ -1,4 +1,5 @@
 """Exercise the real Unix terminal driver with xterm mouse reports."""
+import errno
 import fcntl
 import json
 import os
@@ -77,18 +78,34 @@ def verify(binary, root):
         exchange(fd, b"\033[19~", b"\033[?1002h")
         exchange(fd, b"\033", b"\033[?25l")
         # Row 2 still launches the selected session in the isolated mock CLI.
-        exchange(fd, click(9, 17) * 2, b"\033[?1006l")
+        resumed = exchange(fd, click(9, 17) * 2, b"Session closed")
+        assert b"\033[?1006l" in resumed and b"\033[?1006h" in resumed
         assert (root / "clicked").read_text() == "--resume test-1"
         os.write(fd, b"q")
-        for _ in range(100):
+        # macOS drains pending terminal writes while restoring the terminal
+        # settings. Read the final frame and teardown before waiting for exit.
+        deadline = time.monotonic() + 8
+        teardown = bytearray()
+        while time.monotonic() < deadline:
+            if select.select([fd], [], [], 0.05)[0]:
+                try:
+                    chunk = os.read(fd, 65536)
+                except OSError as exc:
+                    if exc.errno != errno.EIO:
+                        raise
+                    chunk = b""
+                if chunk:
+                    teardown.extend(chunk)
+                    continue
             finished, status = os.waitpid(pid, os.WNOHANG)
             if finished:
                 pid = None
                 assert os.waitstatus_to_exitcode(status) == 0
+                assert b"\033[?1002l" in teardown and b"\033[?1049l" in teardown
                 break
-            time.sleep(0.05)
+            time.sleep(0.01)
         else:
-            raise TimeoutError("ocs did not exit after q")
+            raise TimeoutError(f"ocs did not exit after q: {teardown[-300:]!r}")
     finally:
         os.close(fd)
         if pid:

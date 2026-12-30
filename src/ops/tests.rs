@@ -148,6 +148,8 @@ fn rendering_uses_shell_literals_and_protects_project_paths() -> Result<()> {
         assert!(output.contains("Push-Location -LiteralPath 'dir & $a [x]'"));
         assert!(output.contains("& 'example' 'a''b & %c% ^ $v \"D\"'"));
         assert!(program::validate(Command::new("a.cmd").arg("abc%PATH%")).is_err());
+        program::validate(Command::new(r"C:\Users\RUNNER~1\mock.cmd").arg("resume"))?;
+        assert!(program::validate(Command::new("a.cmd").arg("abc~1")).is_err());
     }
     #[cfg(unix)]
     assert_eq!(

@@ -154,17 +154,24 @@ pub(super) fn validate(cmd: &Command) -> Result<()> {
     let args = std::iter::once(cmd.get_program()).chain(cmd.get_args());
     #[cfg(windows)]
     let batch = batch(cmd.get_program().as_ref());
+    #[cfg(windows)]
+    let mut is_program = true;
     let mut size = 0;
     for arg in args {
         let text = as_text(arg)?;
         #[cfg(windows)]
         {
             if batch {
+                // Windows may return an 8.3 path such as RUNNER~1 for the
+                // executable. Keep the stricter rules for user arguments.
                 ensure!(
-                    text.chars().all(|c| c.is_alphanumeric() || " ._:/\\@=,-+".contains(c)),
+                    text.chars().all(|c| c.is_alphanumeric()
+                        || " ._:/\\@=,-+".contains(c)
+                        || (is_program && c == '~')),
                     "Unsafe batch arguments. Set [binaries] to a native executable or export to Markdown."
                 );
             }
+            is_program = false;
             // Include quoting and worst-case escaping for trailing slashes and quotes.
             size += text.encode_utf16().count() + text.matches(['"', '\\']).count() + 3;
         }
