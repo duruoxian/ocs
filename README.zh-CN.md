@@ -1,9 +1,37 @@
-# ocs 🗂️
+# ocs · Open Coding Sessions
 
-English | 简体中文（当前）
+[English](README.md) · 简体中文
 
-> **Open Coding Sessions** —— opencode / claude code / codex 的历史会话，像 ZCode 一样好找 🦜
-> 浏览、搜索、一键切回——单文件 Python 终端 TUI，零第三方依赖。
+在终端里找回以前的编程对话。哪怕只记得一句话，也可以搜到原来的回答，回到项目目录继续工作。
+
+## 新版界面预览 · Rust
+
+在同一个窗口浏览 **OpenCode、Claude Code、Codex 和 Antigravity** 的本地会话。点击顶部的彩色像素 Logo 切换工具，再点一次回到全部会话。
+
+![项目树按目录分组，右侧时间线显示提问、回答和 SQL 代码块。截图使用模拟会话](docs/rust-projects.png)
+
+- **找项目**　点击项目行展开或收起，按 `F6` 切换时间顺序。会话旁显示置顶标记、模型和最近活动时间。
+- **找原话**　按 `/` 搜索对话正文。以图中的会话为例，搜索 `dir:atlas tiebreaker` 会跳到关于时间戳相同时如何排序的回答。点 `×` 清空搜索。
+- **读代码**　按 `→` 逐条浏览提问，拖动分隔线调宽预览。Markdown 和代码高亮让回答更易读。点消息旁的「复制」获取原文，点代码块旁的「复制」只取代码。
+- **继续工作**　双击会话续接，或用右键菜单分叉、重命名、跨工具接力和导出 Markdown。可用操作随工具变化，底部按钮随当前模式变化。
+
+![按提问查看回答、模型和用量，单独复制 SQL 代码块。截图使用模拟会话](docs/rust-conversation.png)
+
+### 试用新版
+
+安装 Git 和 [Rust](https://rustup.rs/) 后，在 Windows、Linux 或 macOS 终端运行以下命令。新版会在独立目录里编译和启动，不会覆盖已安装的 `ocs`。
+
+```sh
+git clone --branch feat/rust-rewrite --single-branch https://github.com/duruoxian/ocs.git ocs-preview
+cd ocs-preview
+cargo run --release --locked
+```
+
+[新版源码](https://github.com/duruoxian/ocs/tree/feat/rust-rewrite) · [中文操作指南](https://github.com/duruoxian/ocs/blob/feat/rust-rewrite/TUTORIAL.zh-CN.md)
+
+## 当前主分支 · Python 版
+
+下方截图、依赖和安装命令适用于 `main` 上的 Python 版，支持 OpenCode、Claude Code 和 Codex。
 
 ![会话列表](docs/screenshot-1.png)
 

@@ -1,9 +1,37 @@
-# ocs 🗂️
+# ocs · Open Coding Sessions
 
-> **Open Coding Sessions** — history sessions for opencode / claude code / codex, as easy to find as ZCode 🦜
-> Browse, search, and jump back in — a single-file Python terminal TUI, zero third-party dependencies.
+English · [简体中文](README.zh-CN.md)
 
-English | [简体中文](README.zh-CN.md)
+Find an earlier coding conversation and pick up where you left off, even if all you remember is a phrase from the answer.
+
+## New interface · Rust preview
+
+Browse local sessions from **OpenCode, Claude Code, Codex and Antigravity** in one terminal. Click a pixel logo to filter by tool. Click it again to see all four.
+
+![Collapsible project tree and conversation timeline with a SQL snippet, using sample sessions](docs/rust-projects.png)
+
+- **Browse projects.** Click a project to expand or collapse it. Press `F6` to change the sort order. Each row shows pins, recent activity and the model when available.
+- **Find a specific answer.** Press `/` to search message text. In the example above, `dir:atlas tiebreaker` jumps to the answer about sorting events with identical timestamps. The search box shows the match count. Click `×` to clear it.
+- **Copy just the code.** Press `→` to browse questions. Drag the divider to widen the Markdown preview. Click **Copy** beside a message for the original text or beside a highlighted code block for the snippet alone.
+- **Continue working.** Double-click to resume or right-click to fork, rename, hand off to another tool or export Markdown. The menu adapts to the tool and the bottom buttons change with the current view.
+
+![A single question with model details, usage and a Copy button for the SQL block, using sample sessions](docs/rust-conversation.png)
+
+### Try the preview
+
+With Git and [Rust](https://rustup.rs/) installed, run these commands in a Windows, Linux or macOS terminal. They build the preview in its own directory and keep any installed `ocs` in place.
+
+```sh
+git clone --branch feat/rust-rewrite --single-branch https://github.com/duruoxian/ocs.git ocs-preview
+cd ocs-preview
+cargo run --release --locked
+```
+
+[Preview source](https://github.com/duruoxian/ocs/tree/feat/rust-rewrite) · [Guide and shortcuts](https://github.com/duruoxian/ocs/blob/feat/rust-rewrite/TUTORIAL.md)
+
+## Python version on main
+
+The screenshots, dependencies and installation instructions below apply to the Python version on `main`, which supports OpenCode, Claude Code and Codex.
 
 ![Session list](docs/screenshot-1.png)
 
