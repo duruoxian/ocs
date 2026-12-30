@@ -9,6 +9,13 @@ permissions:
 
 jobs:
   build:
+    # Keep the exact binaries already tested and attached to a staged release.
+    if: >-
+      ${{ !(contains(github.event.release.assets.*.name, 'ocs-linux-x86_64') &&
+        contains(github.event.release.assets.*.name, 'ocs-linux-aarch64') &&
+        contains(github.event.release.assets.*.name, 'ocs-macos-x86_64') &&
+        contains(github.event.release.assets.*.name, 'ocs-macos-aarch64') &&
+        contains(github.event.release.assets.*.name, 'ocs-windows-x86_64.exe')) }}
     name: Build ${{ matrix.asset }}
     runs-on: ${{ matrix.os }}
     strategy:

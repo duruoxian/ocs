@@ -1,8 +1,8 @@
 # ocs · Open Coding Sessions
 
-[简体中文](README.zh-CN.md) · [User guide](TUTORIAL.md)
+[简体中文](README.zh-CN.md) · [User guide](TUTORIAL.md) · [Download the latest release](https://github.com/duruoxian/ocs/releases/latest)
 
-Search local **OpenCode, Claude Code, Codex and Antigravity** sessions in one terminal. Press `/` to find a phrase across tools, jump to the matching turn, then resume in the original project.
+**ocs 2.0 is a native Rust application.** Search local **OpenCode, Claude Code, Codex and Antigravity** sessions in one terminal. Press `/` to find a phrase across tools, jump to the matching turn, then resume in the original project.
 
 ![Collapsible project tree and conversation timeline with a SQL snippet, using sample sessions](docs/screenshot-1.png)
 
@@ -15,19 +15,33 @@ Search local **OpenCode, Claude Code, Codex and Antigravity** sessions in one te
 
 ![A single question with model details, usage and a Copy button for the SQL block, using sample sessions](docs/screenshot-2.png)
 
-## Quick start
+## Install or update
 
-```sh
-git clone --branch feat/rust-rewrite --single-branch https://github.com/duruoxian/ocs.git ocs-preview
-cd ocs-preview
-cargo build --release --locked
-./target/release/ocs doctor
-./target/release/ocs
+Download a binary from [GitHub Releases](https://github.com/duruoxian/ocs/releases/latest) or use the script for your platform to install into `~/.local/bin`. Builds cover Windows x64, Linux x64 and ARM64, and macOS on Intel and Apple Silicon. Browsing and searching need no Rust toolchain, Python or fzf. Resuming a session requires the corresponding CLI.
+
+**Windows x64 · PowerShell**
+
+```powershell
+irm https://raw.githubusercontent.com/duruoxian/ocs/main/install.ps1 | iex
 ```
 
-On Windows, use `.\target\release\ocs.exe`. Both `./ocs` and `.\ocs.ps1` run the development build through Cargo. The compiled browser includes its terminal UI and SQLite. It requires no fzf or Python. Resuming a session requires the corresponding tool.
+**Linux and macOS**
 
-This branch contains the Rust preview. Build from source using the commands above. The installers on `main` install the Python version. Build targets include Windows x86_64 and both x86_64 and ARM64 on Linux and macOS.
+```sh
+curl -fsSL https://raw.githubusercontent.com/duruoxian/ocs/main/install.sh | sh
+```
+
+Reopen your terminal, run `ocs --version` to check the version and `ocs doctor` to check data sources, then run `ocs`. The same scripts upgrade an earlier Python installation. On first launch, ocs builds a search index from your local session files.
+
+### Build from source
+
+```sh
+git clone https://github.com/duruoxian/ocs.git
+cd ocs
+cargo build --release --locked
+```
+
+The executable is `target/release/ocs` on Linux and macOS or `target\release\ocs.exe` on Windows.
 
 ## Find a session
 

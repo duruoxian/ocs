@@ -1,8 +1,8 @@
 # ocs · Open Coding Sessions
 
-[English](README.md) · [中文教程](TUTORIAL.zh-CN.md)
+[English](README.md) · [中文教程](TUTORIAL.zh-CN.md) · [下载最新版](https://github.com/duruoxian/ocs/releases/latest)
 
-在一个终端里浏览 **OpenCode、Claude Code、Codex 和 Antigravity** 的本地历史。记得当时聊过什么，却忘了用的哪家工具？按 `/` 搜正文，命中后直接跳到对应轮次。
+**ocs 2.0 使用 Rust 编写。** 在一个终端里浏览 **OpenCode、Claude Code、Codex 和 Antigravity** 的本地历史。记得当时聊过什么，却忘了用的哪家工具？按 `/` 搜正文，命中后直接跳到对应轮次。
 
 ![项目树按目录分组，右侧时间线显示提问、回答和 SQL 代码块。截图使用模拟会话](docs/screenshot-1.png)
 
@@ -15,19 +15,33 @@
 
 ![按提问查看回答、模型和用量，单独复制 SQL 代码块。截图使用模拟会话](docs/screenshot-2.png)
 
-## 快速开始
+## 安装或更新
 
-```sh
-git clone --branch feat/rust-rewrite --single-branch https://github.com/duruoxian/ocs.git ocs-preview
-cd ocs-preview
-cargo build --release --locked
-./target/release/ocs doctor
-./target/release/ocs
+从 [GitHub Releases](https://github.com/duruoxian/ocs/releases/latest) 下载适合系统的可执行文件，或使用下方脚本安装到 `~/.local/bin`。支持 Windows x64、Linux x64 和 ARM64、macOS Intel 和 Apple Silicon。浏览和搜索无需安装 Rust、Python 或 fzf。续接会话需要对应工具的 CLI。
+
+**Windows x64 · PowerShell**
+
+```powershell
+irm https://raw.githubusercontent.com/duruoxian/ocs/main/install.ps1 | iex
 ```
 
-Windows 使用 `.\target\release\ocs.exe`。仓库里的 `./ocs` 和 `.\ocs.ps1` 都通过 `cargo run` 启动开发版。浏览和搜索只需一个可执行文件，不依赖 fzf、Python 或外部 SQLite。续接需要相应工具。
+**Linux 和 macOS**
 
-本分支是 Rust 预览版。请使用上面的构建命令体验新版界面。默认分支 `main` 的安装脚本安装的是 Python 版。支持的构建目标为 Windows x86_64，以及 Linux 和 macOS 的 x86_64、ARM64。
+```sh
+curl -fsSL https://raw.githubusercontent.com/duruoxian/ocs/main/install.sh | sh
+```
+
+重新打开终端，运行 `ocs --version` 查看版本，运行 `ocs doctor` 检查数据源，再输入 `ocs` 打开界面。使用过早期 Python 版的用户可直接运行上面的脚本更新。首次启动时，ocs 会从本机原始会话建立搜索索引。
+
+### 从源码构建
+
+```sh
+git clone https://github.com/duruoxian/ocs.git
+cd ocs
+cargo build --release --locked
+```
+
+编译后的程序位于 `target/release/ocs`，Windows 下为 `target\release\ocs.exe`。
 
 ## 从搜索到继续工作
 

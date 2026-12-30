@@ -1,0 +1,3 @@
+# Keep POSIX launchers usable from Windows checkouts shared with WSL.
+/ocs text eol=lf
+/install.sh text eol=lf
