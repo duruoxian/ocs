@@ -114,6 +114,12 @@ pub(super) fn configure_data(cmd: &mut Command, cfg: &Config, tool: Tool) -> Res
 }
 
 fn cli(cfg: &Config, tool: Tool, print: bool, args: Vec<String>, legacy: bool) -> Result<Command> {
+    // Unix Command can replace an argument containing NUL before get_args()
+    // exposes it. Check the original strings for both launch and --print-cmd.
+    ensure!(
+        !args.iter().any(|arg| arg.contains('\0')),
+        "Command argument contains a NUL byte"
+    );
     let mut cmd = program::command(cfg, tool, print)?;
     cmd.args(args);
     if configure_data(&mut cmd, cfg, tool)? && tool == Tool::Oc && !legacy {
@@ -257,7 +263,17 @@ mod tests {
         let mut cmd = Command::new("test");
         cmd.arg("a".repeat(150_000));
         assert!(program::validate(&cmd).is_err());
-        assert!(program::validate(Command::new("test").arg("x\0y")).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_nul_before_constructing_the_command() -> Result<()> {
+        let cfg = Config::default();
+        for print in [false, true] {
+            let args = prompt_args(&cfg, Tool::Cc, "x\0y")?;
+            let err = cli(&cfg, Tool::Cc, print, args, false).unwrap_err();
+            assert!(err.to_string().contains("NUL byte"));
+        }
         Ok(())
     }
 }
